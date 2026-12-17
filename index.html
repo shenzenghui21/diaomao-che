@@ -138,12 +138,12 @@ let S=CONN.t2can.S; /* S 指向当前控制板状态，切换板子时换引用 
 const $=i=>document.getElementById(i);
 const log=s=>{$('log').textContent+=s+'\n';$('log').scrollTop=1e9;};
 if(!navigator.bluetooth)$('unsupported').hidden=false;
-function rpc(o,k){const c=C(k);return new Promise((res,rej)=>{if(!c.cmd)return rej(new Error(boardLabel(c.key)+' 未连接'));
+function rpc(o,k,timeoutMs){const c=C(k);return new Promise((res,rej)=>{if(!c.cmd)return rej(new Error(boardLabel(c.key)+' 未连接'));
 const id=c.seq++;o.id=id;c.pending.set(id,{res,rej});
-setTimeout(()=>{if(c.pending.delete(id))rej(new Error('超时'))},8000);
+setTimeout(()=>{if(c.pending.delete(id))rej(new Error('超时'))},timeoutMs||8000);
 c.cmd.writeValue(new TextEncoder().encode(JSON.stringify(o)+'\n')).catch(rej);});}
 const get=(t,k)=>rpc({op:'get',target:t},k).then(r=>r.data);
-const set=(t,p,k)=>rpc({op:'set',target:t,...p},k);
+const set=(t,p,k,timeoutMs)=>rpc({op:'set',target:t,...p},k,timeoutMs);
 /* 核心开关 */
 const items=[['eap','NOA','自动辅助驾驶'],['tlssc_nr','防重启','免重启恢复'],
 ['sru','召唤','无限召唤'],['nag','免打扰','方向盘提醒抑制'],['dms','驾驶员监测','只读状态，无蓝牙开关']];
@@ -178,27 +178,35 @@ document.querySelectorAll('.seg button').forEach(b=>{if(b.closest('#nagModes'))r
 $('preview').style.background=S.ambColor||'#ff3700';
 $('preview').style.opacity=.25+.75*(S.bright??71)/100;updateCats();}
 async function refresh(k){k=k||active;const c=C(k),SS=c.S;
-const[home,tl,nag,wifi,amb,cfg,summon,dms,seat]=await Promise.all(
-['home','tlssc_nr','nag','wifi','ambient','ambient_cfg','summon','dms','seat'].map(t=>get(t,k)));
-const S=SS;
-S.eap=!!(tl.banned&&tl.restore);S.tlssc_nr=!!tl.enabled;S.sru=!!home.sru.enabled;
-S.nag=!!nag.enabled;S.nagMode=nag.mode;S.dms=!!dms.enabled;
-S.ambient=!!amb.enabled;S.wifiAp=!!wifi.apActive;S.wifiAuto=!!wifi.autoStart;
-if(k===active)$('ambState').textContent=!amb.enabled?'已关':amb.bleConnected?'已开 · 灯带已连接 · 联动中':amb.backendHold?('已开 · 后台占用中，点断开后约'+Math.max(1,Math.ceil((amb.backendResumeInMs||15000)/1000))+'秒恢复联动'):('已开 · 灯带连接中'+(amb.lastError?'（'+amb.lastError+'）':''));
-if(k===active)$('wifiState').textContent=(wifi.apActive?'热点开 · '+wifi.ssid+' · '+wifi.ip:'热点关')+(wifi.tempActive?' · 临时剩余 '+wifi.tempRemainSec+' 秒':'');
-const g=home.fast&&home.fast.r79&&home.fast.r79.gearName;
+/* unlim34: allSettled 逐项更新，任一 get 超时不冻结全部状态（旧版 Promise.all
+   一项超时整页状态过期，氛围灯开关按过期状态发反值曾反向开灯） */
+const targets=['home','tlssc_nr','nag','wifi','ambient','ambient_cfg','summon','dms','seat'];
+const results=await Promise.allSettled(targets.map(t=>get(t,k)));
+const R={},failed=[];
+targets.forEach((t,i)=>{if(results[i].status==='fulfilled')R[t]=results[i].value;else failed.push(t);});
+const S=SS,home=R.home,tl=R.tlssc_nr,nag=R.nag,wifi=R.wifi,amb=R.ambient,cfg=R.ambient_cfg,dms=R.dms,seat=R.seat;
+if(tl){S.eap=!!(tl.banned&&tl.restore);S.tlssc_nr=!!tl.enabled;}
+if(home)S.sru=!!(home.sru&&home.sru.enabled);
+if(nag){S.nag=!!nag.enabled;S.nagMode=nag.mode;}
+if(dms)S.dms=!!dms.enabled;
+if(amb)S.ambient=!!amb.enabled;
+if(wifi){S.wifiAp=!!wifi.apActive;S.wifiAuto=!!wifi.autoStart;}
+if(amb&&k===active)$('ambState').textContent=!amb.enabled?'已关':amb.bleConnected?'已开 · 灯带已连接 · 联动中':amb.otaHold?'已开 · OTA救援占用，重启后恢复':(amb.graceRemainMs>0)?('已开 · 开机等待 '+Math.ceil(amb.graceRemainMs/1000)+' 秒后连灯'):amb.backendHold?('已开 · 后台占用中，点断开后约'+Math.max(1,Math.ceil((amb.backendResumeInMs||15000)/1000))+'秒恢复联动'):('已开 · 灯带连接中'+(amb.lastError?'（'+amb.lastError+'）':''));
+if(wifi&&k===active)$('wifiState').textContent=(wifi.apActive?'热点开 · '+wifi.ssid+' · '+wifi.ip:'热点关')+(wifi.tempActive?' · 临时剩余 '+wifi.tempRemainSec+' 秒':'');
+if(home){const g=home.fast&&home.fast.r79&&home.fast.r79.gearName;
 S.gear=g||'';S.apActive=!!(home.fast&&home.fast.apActive);
 S.turnLeft=!!(home.fast&&home.fast.turnLeft);S.turnRight=!!(home.fast&&home.fast.turnRight);
 S.blindLeft=!!(home.fast&&home.fast.blindLeft);S.blindRight=!!(home.fast&&home.fast.blindRight);
 const bus=home.fast&&home.fast.cantraffic&&home.fast.cantraffic.twaiTrafficOnline;
-if(k===active)$('gear').textContent='档位 '+(g||'—')+' · CAN '+(bus?'有流量':'无流量');
-if(k===active)$('seat').textContent='槽位 '+(seat.slots||[]).map(s=>s.valid?'有':'空').join('/');
+if(k===active)$('gear').textContent='档位 '+(g||'—')+' · CAN '+(bus?'有流量':'无流量');}
+if(seat&&k===active)$('seat').textContent='槽位 '+(seat.slots||[]).map(x=>x.valid?'有':'空').join('/');
 if(cfg&&cfg.color){S.ambColor='#'+cfg.color.map(v=>v.toString(16).padStart(2,'0')).join('');
 S.bright=cfg.brightness;if(k===active){$('bright').value=cfg.brightness;$('brightVal').textContent=cfg.brightness+'%';}
 if(k===active)document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.mode));
 if(k===active)document.querySelectorAll('#drive button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.driveMode));
 if(k===active)for(const[kk]of ambToggles)$('at-'+kk).classList.toggle('on',!!cfg[kk]);}
-if(k===active)paint();log(boardLabel(k)+' 状态已刷新');}
+if(k===active)paint();
+log(boardLabel(k)+' 状态已刷新'+(failed.length?'（'+failed.join('/')+' 超时，其余已更新）':''));}
 /* 氛围灯详细 */
 const ambToggles=[['turnFlash','转向橙闪'],['blindFlash','盲区红闪'],['apRainbow','AP 彩虹流水']];
 for(const[k,label]of ambToggles){const d=document.createElement('div');d.className='row';
@@ -206,7 +214,13 @@ d.innerHTML=`<div><div class="rn">${label}</div></div>`;
 const b=document.createElement('button');b.className='sw';b.id='at-'+k;b.disabled=true;
 b.onclick=async()=>{try{await set('ambient_cfg',{[k]:!b.classList.contains('on')});await refresh();}catch(e){log('失败：'+e.message);}};
 d.appendChild(b);$('ambToggles').appendChild(d);}
-$('ambMaster').onclick=async()=>{try{await set('ambient',{enabled:!S.ambient});await refresh();}catch(e){log('失败：'+e.message+'（先 PIN 认证）');}};
+/* unlim34: 先 get ambient 读板子真值再发反值，pending 期间禁用。
+   旧版按可能过期的 S.ambient 发反值，状态过期时会反向开灯抢蓝牙。 */
+$('ambMaster').onclick=async()=>{const b=$('ambMaster');if(b.disabled)return;b.disabled=true;
+try{const cur=await get('ambient');S.ambient=!!cur.enabled;
+await set('ambient',{enabled:!cur.enabled});log('氛围灯 -> '+(!cur.enabled?'开':'关'));await refresh();}
+catch(e){log('失败：'+e.message+'（先 PIN 认证）');}
+finally{b.disabled=!C().cmd;paint();}};
 const colors=['#ff3700','#ff0000','#ff40a0','#00c853','#2979ff','#aa00ff','#00e5ff','#ffffff'];
 const rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
 for(const c of colors){const b=document.createElement('button');b.className='swatch';b.style.background=c;
@@ -326,6 +340,13 @@ const sha=[...new Uint8Array(dig)].map(b=>b.toString(16).padStart(2,'0')).join('
 if(sha!==man.sha256.toLowerCase())throw new Error('SHA256 不符，已中止');
 log(boardLabel(k)+' 固件下载校验通过 '+buf.length+' B');
 await rpc({op:'auth',pin:c.pin||$('pin').value},k);
+/* unlim34: ota_begin 前先关氛围灯并 get 验证 enabled=false，验证失败中止，
+   避免灯带抢蓝牙导致 OTA 超时（2026-12-17 unlim32->33 事故） */
+$('otaState').textContent=boardLabel(k)+' 关闭氛围灯…';
+await set('ambient',{enabled:false},k);
+const ambCheck=await get('ambient',k);
+if(!ambCheck||ambCheck.enabled!==false)throw new Error('氛围灯未确认关闭（enabled='+(ambCheck&&ambCheck.enabled)+'），已中止升级，先手动关氛围灯再试');
+log(boardLabel(k)+' 氛围灯已关并验证，开始 OTA');
 const begin=await set('ota_begin',{size:buf.length,sha256:sha,name:man.file},k);
 const WIN=(begin.data&&begin.data.windowBytes)||8192,PAY=200;
 let offset=0,win=0;
@@ -336,7 +357,7 @@ const part=chunk.subarray(rel,Math.min(len,rel+PAY));
 const pkt=new Uint8Array(4+part.length);
 pkt[0]=rel&255;pkt[1]=rel>>8;pkt[2]=win&255;pkt[3]=win>>8;pkt.set(part,4);
 await c.ota.writeValueWithoutResponse(pkt);}
-try{const cc=await set('ota_commit',{offset,len,crc32:crc32(chunk).toString(16).padStart(8,'0')},k);
+try{const cc=await set('ota_commit',{offset,len,crc32:crc32(chunk).toString(16).padStart(8,'0')},k,20000); /* unlim34: commit 超时放宽 20s */
 offset=cc.data.offset;win=cc.data.windowIndex;}
 catch(e){if(!/ota_window_retry/.test(e.message))throw e;
 if(e.data&&typeof e.data.expectedOffset==='number'&&e.data.expectedOffset>offset){offset=e.data.expectedOffset;win=e.data.windowIndex;bar.style.width=(offset/buf.length*100)+'%';}log('窗口重试 @'+offset);continue;}
