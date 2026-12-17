@@ -58,6 +58,8 @@ nav a{color:var(--mut);text-decoration:none}nav a b{color:var(--gold)}
 <div id="catState">未连接 · 静止呼吸（AP/转向/盲区动态预留，蓝牙未暴露实时状态）</div>
 <div class="status"><span class="dot" id="dot-t2can"></span><span id="conn-t2can">T2CAN 未连接</span><br><span class="dot" id="dot-s3"></span><span id="conn-s3">DIAOMAO-S3 未连接</span></div></div>
 <div style="display:flex;gap:10px"><button class="btn" id="connect-t2can">连接 T2CAN</button><button class="btn sec" id="connect-s3">连接 DIAOMAO-S3</button></div>
+<div style="display:flex;gap:10px;margin-top:10px"><button class="btn sec" id="disconnect-t2can" disabled>断开 T2CAN</button><button class="btn sec" id="disconnect-s3" disabled>断开 DIAOMAO-S3</button></div>
+<div class="warn">氛围灯联动要在后台断开后才连灯带：开开关 → 点断开 → 约15秒自动恢复联动。后台连着时灯带不连（防抢蓝牙）。</div>
 <div class="seg" id="boardTabs" style="margin-top:12px;justify-content:center"><button data-b="t2can" class="on">控制 T2CAN</button><button data-b="s3">控制 DIAOMAO-S3</button></div>
 <div class="warn" id="unsupported" hidden>此浏览器不支持 Web Bluetooth。iPhone 请装 <b>Bluefy</b> 打开本页链接（必须 HTTPS）；安卓用 Chrome。</div>
 <div class="warn">顺序：连接 → PIN 认证（默认 123456）→ 开关才生效。氛围灯开关在这里，App 里没有。</div>
@@ -129,7 +131,7 @@ if(ib.includes('s3'))return's3';if(ib.includes('t2'))return't2can';return'';}
 function boardLabel(k){return BOARDS[k]?BOARDS[k].label:'未知板子';}
 function paintBoard(){$('boardInfo').textContent=['t2can','s3'].map(k=>boardLabel(k)+'：'+(C(k).cmd?'已连接 '+(C(k).name||'')+' · '+(C(k).fw||'—'):'未连接')).join(' ｜ ');
 for(const k of['t2can','s3']){$('dot-'+k).classList.toggle('live',!!C(k).cmd);
-$('conn-'+k).textContent=boardLabel(k)+(C(k).cmd?' 已连接 '+(C(k).name||''):' 未连接');}
+$('conn-'+k).textContent=boardLabel(k)+(C(k).cmd?' 已连接 '+(C(k).name||''):' 未连接');$('disconnect-'+k).disabled=!C(k).cmd;}
 document.querySelectorAll('#boardTabs button').forEach(b=>b.classList.toggle('on',b.dataset.b===active));
 $('fw').textContent=C().cmd?((C().fw||'—')+' · '+boardLabel(active)):'—';}
 let S=CONN.t2can.S; /* S 指向当前控制板状态，切换板子时换引用 */
@@ -182,7 +184,7 @@ const S=SS;
 S.eap=!!(tl.banned&&tl.restore);S.tlssc_nr=!!tl.enabled;S.sru=!!home.sru.enabled;
 S.nag=!!nag.enabled;S.nagMode=nag.mode;S.dms=!!dms.enabled;
 S.ambient=!!amb.enabled;S.wifiAp=!!wifi.apActive;S.wifiAuto=!!wifi.autoStart;
-if(k===active)$('ambState').textContent=amb.enabled?(amb.bleConnected?'已开 · 灯带已连接':'已开 · 灯带未连接'):'已关';
+if(k===active)$('ambState').textContent=!amb.enabled?'已关':amb.bleConnected?'已开 · 灯带已连接 · 联动中':amb.backendHold?('已开 · 后台占用中，点断开后约'+Math.max(1,Math.ceil((amb.backendResumeInMs||15000)/1000))+'秒恢复联动'):('已开 · 灯带连接中'+(amb.lastError?'（'+amb.lastError+'）':''));
 if(k===active)$('wifiState').textContent=(wifi.apActive?'热点开 · '+wifi.ssid+' · '+wifi.ip:'热点关')+(wifi.tempActive?' · 临时剩余 '+wifi.tempRemainSec+' 秒':'');
 const g=home.fast&&home.fast.r79&&home.fast.r79.gearName;
 S.gear=g||'';S.apActive=!!(home.fast&&home.fast.apActive);
@@ -257,6 +259,9 @@ await refresh(k);if(k===active)paint();
 }catch(e){log(boardLabel(k)+' 连接失败：'+e.message);}}
 $('connect-t2can').onclick=()=>connectBoard('t2can');
 $('connect-s3').onclick=()=>connectBoard('s3');
+function disconnectBoard(k){const c=C(k);try{if(c.dev&&c.dev.gatt&&c.dev.gatt.connected)c.dev.gatt.disconnect();log(boardLabel(k)+' 已断开，氛围灯约15秒后恢复联动');}catch(e){log(boardLabel(k)+' 断开失败：'+e.message);}}
+$('disconnect-t2can').onclick=()=>disconnectBoard('t2can');
+$('disconnect-s3').onclick=()=>disconnectBoard('s3');
 document.querySelectorAll('#boardTabs button').forEach(b=>b.onclick=()=>{active=b.dataset.b;S=C().S;
 $('pin').value=C().pin||'';$('auth').disabled=$('refresh').disabled=$('reboot').disabled=$('setPin').disabled=!C().cmd;
 paintBoard();paint();if(C().cmd)refresh().catch(()=>{});});

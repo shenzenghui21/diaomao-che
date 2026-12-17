@@ -1,12 +1,12 @@
 {
   "boards": {
     "t2can": {
-      "file": "unlim32-OTA.bin",
-      "notes": "后台蓝牙优先：后台连着时氛围灯不抢连，断开60秒后自动恢复联动",
+      "file": "unlim33-OTA.bin",
+      "notes": "氛围灯恢复修复：后台断开15秒恢复联动+计数对账+重连退避封顶30秒；控制台加断开按钮",
       "released": "2026-12-17",
-      "sha256": "9c2a02763c84c624b7ebb1332abf2d5e46591d894b396706c72ba5756348bd2f",
-      "size": 1646352,
-      "version": "unlim32"
+      "sha256": "aa434f5aace3eb65aae4f8a08b1e65aa7a52d56167279ac02fad18bf4336fa02",
+      "size": 1646640,
+      "version": "unlim33"
     },
     "s3": {
       "version": "未发布",
