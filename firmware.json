@@ -1,12 +1,12 @@
 {
   "boards": {
     "t2can": {
-      "file": "unlim31-OTA.bin",
-      "notes": "只修热点：强制重启AP+看门狗自愈",
+      "file": "unlim32-OTA.bin",
+      "notes": "后台蓝牙优先：后台连着时氛围灯不抢连，断开60秒后自动恢复联动",
       "released": "2026-12-17",
-      "sha256": "55ee41b1a934a2762fda754ea247ca82083bd690b908173b2280d76270e552db",
-      "size": 1645680,
-      "version": "unlim31"
+      "sha256": "9c2a02763c84c624b7ebb1332abf2d5e46591d894b396706c72ba5756348bd2f",
+      "size": 1646352,
+      "version": "unlim32"
     },
     "s3": {
       "version": "未发布",
