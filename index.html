@@ -64,6 +64,11 @@ nav a{color:var(--mut);text-decoration:none}nav a b{color:var(--gold)}
 <div class="warn" id="unsupported" hidden>此浏览器不支持 Web Bluetooth。iPhone 请装 <b>Bluefy</b> 打开本页链接（必须 HTTPS）；安卓用 Chrome。</div>
 <div class="warn">顺序：连接 → PIN 认证（默认 123456）→ 开关才生效。氛围灯开关在这里，App 里没有。</div>
 
+<section class="card" id="carmodel"><div class="eyebrow">MODEL Y</div><h2>我的车</h2>
+<div style="position:relative;height:220px;border-radius:14px;overflow:hidden;background:#0b0b0d;border:1px solid var(--line)">
+<canvas id="studioCanvas" style="width:100%;height:100%;display:block;touch-action:none"></canvas>
+<div id="studioLoading" style="position:absolute;inset:auto 0 10px;text-align:center;color:var(--gold);font-size:12px">车模加载中…</div></div>
+<div class="rs" style="margin-top:8px">拖动旋转 · 双击复位视角</div></section>
 <section class="card" id="home"><div class="eyebrow">HOME</div><h2>核心开关</h2>
 <div id="switches"></div>
 <div class="row"><div><div class="rn">档位 / CAN</div><div class="rs" id="gear">—</div></div>
@@ -370,4 +375,10 @@ log(boardLabel(k)+' OTA 完成，板子重启');
 try{await set('ota_abort',{},k);}catch(_){}}
 otaBusyBoard='';otaPaint('t2can');otaPaint('s3');}
 
-</script></body></html>
+</script><script src="studio_hdri.js"></script><script src="car_meta.js"></script><script src="three_studio.min.js"></script>
+<script>(function(){function boot(){try{if(!window.T2CanStudio)throw new Error('no studio');
+window.T2CanStudio.init(document.getElementById('studioCanvas'),{modelKey:'my_legacy',sceneMode:'garage',weather:'sunny',paintHex:'#111111',finish:'gloss',wheelFinish:'stock',rim:'bbs_red',brake:'stock',frontCaliper:'endless_ti',autoRotate:true,chargeState:'off',spoilerStyle:'off',onFirstFrame:function(){var l=document.getElementById('studioLoading');if(l)l.style.display='none';},onReady:function(){var l=document.getElementById('studioLoading');if(l)l.style.display='none';},onError:function(m){var l=document.getElementById('studioLoading');if(l)l.textContent='车模加载失败';}});
+}catch(e){var l=document.getElementById('studioLoading');if(l)l.textContent='车模加载失败';}}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+document.getElementById('studioCanvas').addEventListener('dblclick',function(){window.T2CanStudio&&window.T2CanStudio.resetCamera&&window.T2CanStudio.resetCamera();});
+window.addEventListener('resize',function(){window.T2CanStudio&&window.T2CanStudio.resize&&window.T2CanStudio.resize();});})();</script></body></html>
