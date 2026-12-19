@@ -62,7 +62,7 @@ nav a{color:var(--mut);text-decoration:none}nav a b{color:var(--gold)}
 <div class="warn">氛围灯联动要在后台断开后才连灯带：开开关 → 点断开 → 约15秒自动恢复联动。后台连着时灯带不连（防抢蓝牙）。</div>
 <div class="seg" id="boardTabs" style="margin-top:12px;justify-content:center"><button data-b="t2can" class="on">控制 T2CAN</button><button data-b="s3">控制 DIAOMAO-S3</button></div>
 <div class="warn" id="unsupported" hidden>此浏览器不支持 Web Bluetooth。iPhone 请装 <b>Bluefy</b> 打开本页链接（必须 HTTPS）；安卓用 Chrome。</div>
-<div class="warn">顺序：连接 → PIN 认证（默认 123456）→ 开关才生效。氛围灯开关在这里，App 里没有。</div>
+<div class="warn">顺序：连接 → PIN 认证 → 开关才生效。认证成功后 PIN 只记在本机浏览器，下次自动认证。氛围灯开关在这里，App 里没有。</div>
 
 <section class="card" id="carmodel"><div class="eyebrow">MODEL Y</div><h2>我的车</h2>
 <div style="position:relative;height:220px;border-radius:14px;overflow:hidden;background:#0b0b0d;border:1px solid var(--line)">
@@ -101,8 +101,10 @@ nav a{color:var(--mut);text-decoration:none}nav a b{color:var(--gold)}
 <button class="sw" id="wifiAuto" disabled></button></div></section>
 
 <section class="card" id="sys"><div class="eyebrow">SYSTEM</div><h2>连接与系统</h2>
-<div class="row"><input type="password" id="pin" inputmode="numeric" placeholder="PIN">
+<div class="row"><input type="password" id="pin" inputmode="numeric" placeholder="PIN（认证成功后本机记住）" autocomplete="off">
 <button class="btn sec" id="auth" style="width:auto" disabled>PIN 认证</button></div>
+<div class="row"><div><div class="rn">记住的 PIN</div><div class="rs" id="pinState">未记住</div></div>
+<button class="btn sec" id="forgetPin" style="width:auto">忘记 PIN</button></div>
 <div class="row"><div><div class="rn">当前板子</div><div class="rs" id="boardInfo">未连接</div></div></div>
 <div class="row"><div><div class="rn">固件</div><div class="rs" id="fw">—</div></div></div>
 <div class="row"><div><div class="rn">座椅记忆槽</div><div class="rs" id="seat">—</div></div></div>
@@ -128,6 +130,15 @@ let active='t2can';
 const CONN={t2can:{key:'t2can',dev:null,cmd:null,ota:null,seq:1,pending:new Map(),S:{},fw:'',name:'',pin:'',manifest:null},
 s3:{key:'s3',dev:null,cmd:null,ota:null,seq:1,pending:new Map(),S:{},fw:'',name:'',pin:'',manifest:null}};
 const C=k=>CONN[k||active];
+const PIN_STORE='diaomao-che-pin-v1';
+function pinStore(){try{return JSON.parse(localStorage.getItem(PIN_STORE)||'{}')}catch(_){return{}}}
+function loadPin(k){return pinStore()[k]||''}
+function savePin(k,v){try{const o=pinStore();if(v)o[k]=v;else delete o[k];localStorage.setItem(PIN_STORE,JSON.stringify(o));}catch(_){} paintPinState();}
+function clearPin(k){savePin(k,'');C(k).pin='';if(k===active)$('pin').value='';}
+function paintPinState(){const el=$('pinState');if(el)el.textContent=loadPin(active)?'已记住，下次连接自动认证（只存本机）':'未记住';}
+for(const k of['t2can','s3'])CONN[k].pin=loadPin(k);
+async function authBoard(k,pin){await rpc({op:'auth',pin},k);C(k).pin=pin;savePin(k,pin);}
+
 function detectBoard(name,infoBoard){
 const n=String(name||'').toUpperCase();
 for(const[k,b]of Object.entries(BOARDS))if(b.prefixes.some(x=>n.startsWith(x)))return k;
@@ -273,7 +284,7 @@ const info=await rpc({op:'info'},k);c.fw=info.data.fw||'';
 const ib=detectBoard('',info.data.board);
 if(ib&&ib!==k)log('警告：'+boardLabel(k)+' info.board='+info.data.board+' 与所选板不一致，升级前请核对');
 paintBoard();otaSelect();log(boardLabel(k)+' info '+JSON.stringify(info.data));
-try{await rpc({op:'auth',pin:c.pin||$('pin').value},k);log(boardLabel(k)+' PIN 认证成功');}catch(e){log(boardLabel(k)+' PIN 未认证：'+e.message);}
+const tryPin=c.pin||(k===active?$('pin').value:'');if(tryPin){try{await authBoard(k,tryPin);log(boardLabel(k)+' PIN 认证成功（已记住）');}catch(e){clearPin(k);log(boardLabel(k)+' PIN 不对，已清掉记住的 PIN，请在系统页重新输入：'+e.message);if(k===active)$('pin').focus();}}else log(boardLabel(k)+' 未输 PIN，请在系统页输入后认证');
 await refresh(k);if(k===active)paint();
 }catch(e){log(boardLabel(k)+' 连接失败：'+e.message);}}
 $('connect-t2can').onclick=()=>connectBoard('t2can');
@@ -282,17 +293,17 @@ function disconnectBoard(k){const c=C(k);try{if(c.dev&&c.dev.gatt&&c.dev.gatt.co
 $('disconnect-t2can').onclick=()=>disconnectBoard('t2can');
 $('disconnect-s3').onclick=()=>disconnectBoard('s3');
 document.querySelectorAll('#boardTabs button').forEach(b=>b.onclick=()=>{active=b.dataset.b;S=C().S;
-$('pin').value=C().pin||'';$('auth').disabled=$('refresh').disabled=$('reboot').disabled=$('setPin').disabled=!C().cmd;
+$('pin').value='';paintPinState();$('auth').disabled=$('refresh').disabled=$('reboot').disabled=$('setPin').disabled=!C().cmd;
 paintBoard();paint();if(C().cmd)refresh().catch(()=>{});});
 setInterval(()=>{for(const k of['t2can','s3'])if(C(k).cmd&&otaBusyBoard!==k)refresh(k).catch(()=>{});},5000);
-$('auth').onclick=async()=>{C().pin=$('pin').value;try{await rpc({op:'auth',pin:C().pin});log(boardLabel(active)+' PIN 认证成功');await refresh();}
-catch(e){log('认证失败：'+e.message);}};
+$('auth').onclick=async()=>{const v=$('pin').value||C().pin;if(!v)return log('先输入 PIN');try{await authBoard(active,v);$('pin').value='';log(boardLabel(active)+' PIN 认证成功，已记住');await refresh();}catch(e){clearPin(active);log('PIN 不对，已清掉记住的 PIN，请重新输入：'+e.message);$('pin').focus();}};
+$('forgetPin').onclick=()=>{clearPin(active);log(boardLabel(active)+' 已忘记记住的 PIN，下次连接需重新输入');};paintPinState();
 $('refresh').onclick=()=>refresh().catch(e=>log(e.message));
 $('reboot').onclick=async()=>{if(!confirm('重启 '+boardLabel(active)+'？'))return;
 try{await set('reboot',{});log('已发重启 '+boardLabel(active));}catch(e){log(e.message);}};
 $('setPin').onclick=async()=>{const pp=$('newPin').value.trim();
 if(pp.length<4||pp.length>16)return log('PIN 需 4–16 位');
-try{await set('ble',{pin:pp});C().pin=pp;$('pin').value=pp;log(boardLabel(active)+' PIN 已改');}catch(e){log('失败：'+e.message);}};
+try{await set('ble',{pin:pp});C().pin=pp;savePin(active,pp);$('pin').value='';$('newPin').value='';log(boardLabel(active)+' PIN 已改并记住');}catch(e){log('失败：'+e.message);}};
 
 /* 云端升级：manifest 与 OTA bin 同源托管，Web Bluetooth OTA 特征 0005
    协议核自 unlim30 ble_ota_runtime.h：ota_begin{size,sha256,name}->windowBytes8192
@@ -344,7 +355,7 @@ const dig=await crypto.subtle.digest('SHA-256',buf);
 const sha=[...new Uint8Array(dig)].map(b=>b.toString(16).padStart(2,'0')).join('');
 if(sha!==man.sha256.toLowerCase())throw new Error('SHA256 不符，已中止');
 log(boardLabel(k)+' 固件下载校验通过 '+buf.length+' B');
-await rpc({op:'auth',pin:c.pin||$('pin').value},k);
+try{await authBoard(k,c.pin||$('pin').value);}catch(e){clearPin(k);throw new Error('PIN 不对，已清掉记住的 PIN，请重新输入后再升级');}
 /* unlim34: ota_begin 前先关氛围灯并 get 验证 enabled=false，验证失败中止，
    避免灯带抢蓝牙导致 OTA 超时（2026-12-17 unlim32->33 事故） */
 $('otaState').textContent=boardLabel(k)+' 关闭氛围灯…';
