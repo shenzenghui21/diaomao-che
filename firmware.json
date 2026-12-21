@@ -1,12 +1,12 @@
 {
   "boards": {
     "t2can": {
-      "file": "unlim34-OTA.bin",
-      "notes": "氛围灯/OTA抢蓝牙救援修复：开开关不再清90秒grace+连接全阶段门控+OTA救援hold+migOff2首启强制关氛围灯+广告节流；控制台状态逐项更新/开关读真值/OTA前关氛围灯验证",
-      "released": "2026-12-17",
-      "sha256": "ed0644e76d9e08e8f48d4c0bbfdd796eeadf30082e3b1907a5e09a00f28feae0",
-      "size": 1647216,
-      "version": "unlim34"
+      "file": "unlim36-OTA.bin",
+      "notes": "驻车休眠优化：总线静默30秒停发所有帧+关热点蓝牙降频，车醒立刻恢复补发；免重启只真唤醒一窗；氛围灯自动连接默认关跟车醒睡；日志诊断。驻车时控制台连不上是正常，开门/App唤醒恢复。",
+      "released": "2026-12-21",
+      "sha256": "393f060996471279a218e1d94ad2fac583526c6d356e2f553028224d35268e14",
+      "size": 1653648,
+      "version": "unlim36"
     },
     "s3": {
       "version": "未发布",

@@ -79,6 +79,8 @@ nav a{color:var(--mut);text-decoration:none}nav a b{color:var(--gold)}
 <div class="preview" id="preview"></div>
 <div class="row"><div><div class="rn">氛围灯总开关</div><div class="rs" id="ambState">—</div></div>
 <button class="sw" id="ambMaster" disabled><i></i></button></div>
+<div class="row"><div><div class="rn">氛围灯自动连接</div><div class="rs" id="ambAutoState">默认关，重启后也关；手动开才连灯，车睡自动停</div></div>
+<button class="sw" id="ambAuto" disabled><i></i></button></div>
 <div class="row"><div><div class="rn">颜色</div><div class="rs">整条单色 · 默认橙</div></div>
 <div class="swatches" id="swatches"></div></div>
 <div class="row"><div><div class="rn">亮度</div></div>
@@ -98,7 +100,9 @@ nav a{color:var(--mut);text-decoration:none}nav a b{color:var(--gold)}
 <div class="row"><div><div class="rn">临时热点</div><div class="rs" id="wifiState">—</div></div>
 <button class="sw" id="wifiAp" disabled></button></div>
 <div class="row"><div><div class="rn">开机自动开热点</div><div class="rs">建议开，重启后能进后台</div></div>
-<button class="sw" id="wifiAuto" disabled></button></div></section>
+<button class="sw" id="wifiAuto" disabled></button></div>
+<div class="row"><div><div class="rn">重启热点</div><div class="rs">热点搜不到/连不上时点，强制重开（不看开关状态）</div></div>
+<button class="btn sec" id="wifiRestart" style="width:auto" disabled>重启热点</button></div></section>
 
 <section class="card" id="sys"><div class="eyebrow">SYSTEM</div><h2>连接与系统</h2>
 <div class="row"><input type="password" id="pin" inputmode="numeric" placeholder="PIN（认证成功后本机记住）" autocomplete="off">
@@ -118,11 +122,15 @@ nav a{color:var(--mut);text-decoration:none}nav a b{color:var(--gold)}
 <button class="btn sec" id="setPin" style="width:auto" disabled>保存</button></div>
 </section>
 
-<section class="card"><div class="eyebrow">LOG</div><h2>日志</h2><div id="log"></div></section>
+<section class="card"><div class="eyebrow">LOG</div><h2>日志诊断</h2>
+<div class="row"><div><div class="rn">板子诊断日志</div><div class="rs" id="diagState">驻车/唤醒/热点/氛围灯/免重启事件，拉取后经手机网络上传</div></div>
+<button class="btn sec" id="diagPull" style="width:auto" disabled>拉取日志</button></div>
+<div id="log"></div></section>
 <nav><a href="#home"><b>主页</b></a><a href="#ambient">氛围灯</a><a href="#nag">NAG</a><a href="#wifi">热点</a><a href="#sys">系统</a></nav>
 <script>
 const SVC='5432434e-0001-4000-8000-00805f9b34fb',CMD='5432434e-0003-4000-8000-00805f9b34fb',RSP='5432434e-0004-4000-8000-00805f9b34fb',OTA='5432434e-0005-4000-8000-00805f9b34fb';
-let otaManifestAll=null,otaBusyBoard=''; /* OTA 全局互斥：双板可同时连，但一次只刷一块，避免抢蓝牙带宽 */
+let otaManifestAll=null,otaBusyBoard='';
+let ambPending=false,wifiPending=false; /* unlim35: pending 不被 paint/refresh 冲掉 */ /* OTA 全局互斥：双板可同时连，但一次只刷一块，避免抢蓝牙带宽 */
 /* 板子区分：按蓝牙名识别，升级只推对应板子固件 */
 const BOARDS={t2can:{label:'T2CAN（旧板）',prefixes:['T2CAN']},
 s3:{label:'DIAOMAO-S3（新板）',prefixes:['DIAOMAO-S3','DIAOMAO_S3']}};
@@ -138,7 +146,6 @@ function clearPin(k){savePin(k,'');C(k).pin='';if(k===active)$('pin').value='';}
 function paintPinState(){const el=$('pinState');if(el)el.textContent=loadPin(active)?'已记住，下次连接自动认证（只存本机）':'未记住';}
 for(const k of['t2can','s3'])CONN[k].pin=loadPin(k);
 async function authBoard(k,pin){await rpc({op:'auth',pin},k);C(k).pin=pin;savePin(k,pin);}
-
 function detectBoard(name,infoBoard){
 const n=String(name||'').toUpperCase();
 for(const[k,b]of Object.entries(BOARDS))if(b.prefixes.some(x=>n.startsWith(x)))return k;
@@ -185,9 +192,10 @@ function updateCats(){
   $('catState').textContent=label+'（AP/转向/盲区动态预留）';
 }
 function paint(){for(const[k]of items){const b=$('sw-'+k);b.classList.toggle('on',!!S[k]);b.disabled=!C().cmd||k==='dms';}
-$('ambMaster').classList.toggle('on',!!S.ambient);$('ambMaster').disabled=!C().cmd;
-$('wifiAp').classList.toggle('on',!!S.wifiAp);$('wifiAp').disabled=!C().cmd;
-$('wifiAuto').classList.toggle('on',!!S.wifiAuto);$('wifiAuto').disabled=!C().cmd;
+$('ambMaster').classList.toggle('on',!!S.ambient);$('ambMaster').disabled=!C().cmd||ambPending||!!otaBusyBoard; /* unlim35: OTA 中禁用氛围灯开关 */
+$('wifiAp').classList.toggle('on',!!S.wifiAp);$('wifiAp').disabled=!C().cmd||wifiPending;
+$('wifiAuto').classList.toggle('on',!!S.wifiAuto);$('wifiAuto').disabled=!C().cmd||wifiPending;
+$('wifiRestart').disabled=!C().cmd||wifiPending;
 document.querySelectorAll('#nagModes button').forEach(b=>{b.classList.toggle('on',+b.dataset.m===S.nagMode);b.disabled=!C().cmd;});
 document.querySelectorAll('#ambToggles .sw').forEach(b=>b.disabled=!C().cmd);
 document.querySelectorAll('.seg button').forEach(b=>{if(b.closest('#nagModes'))return;b.disabled=!C().cmd;});
@@ -205,10 +213,10 @@ if(tl){S.eap=!!(tl.banned&&tl.restore);S.tlssc_nr=!!tl.enabled;}
 if(home)S.sru=!!(home.sru&&home.sru.enabled);
 if(nag){S.nag=!!nag.enabled;S.nagMode=nag.mode;}
 if(dms)S.dms=!!dms.enabled;
-if(amb)S.ambient=!!amb.enabled;
+if(amb){S.ambient=!!amb.enabled;S.ambAuto=!!amb.autoConnect;$('ambAuto').classList.toggle('on',S.ambAuto);$('ambAuto').disabled=!C().cmd||!!otaBusyBoard;$('diagPull').disabled=!C().cmd;$('ambAutoState').textContent=(S.ambAuto?'已开，车醒才连灯':'默认关，重启后也关；手动开才连灯')+(amb.carAwake===false?' · 车睡中':'');}
 if(wifi){S.wifiAp=!!wifi.apActive;S.wifiAuto=!!wifi.autoStart;}
 if(amb&&k===active)$('ambState').textContent=!amb.enabled?'已关':amb.bleConnected?'已开 · 灯带已连接 · 联动中':amb.otaHold?'已开 · OTA救援占用，重启后恢复':(amb.graceRemainMs>0)?('已开 · 开机等待 '+Math.ceil(amb.graceRemainMs/1000)+' 秒后连灯'):amb.backendHold?('已开 · 后台占用中，点断开后约'+Math.max(1,Math.ceil((amb.backendResumeInMs||15000)/1000))+'秒恢复联动'):('已开 · 灯带连接中'+(amb.lastError?'（'+amb.lastError+'）':''));
-if(wifi&&k===active)$('wifiState').textContent=(wifi.apActive?'热点开 · '+wifi.ssid+' · '+wifi.ip:'热点关')+(wifi.tempActive?' · 临时剩余 '+wifi.tempRemainSec+' 秒':'');
+if(wifi&&k===active)$('wifiState').textContent=(wifi.apActive?'热点开 · '+wifi.ssid+' · '+wifi.ip:'热点关')+(wifi.tempActive?' · 临时剩余 '+wifi.tempRemainSec+' 秒':'')+('apStartCount'in wifi?' · 启动'+wifi.apStartCount+'次 · 探测'+(wifi.probeReqCount??0)+(wifi.lastApError?' · 错误 '+wifi.lastApError:''):'')+(wifi.autoStart===false?' · 开机自动开已关（重启后没热点）':'');
 if(home){const g=home.fast&&home.fast.r79&&home.fast.r79.gearName;
 S.gear=g||'';S.apActive=!!(home.fast&&home.fast.apActive);
 S.turnLeft=!!(home.fast&&home.fast.turnLeft);S.turnRight=!!(home.fast&&home.fast.turnRight);
@@ -232,11 +240,13 @@ b.onclick=async()=>{try{await set('ambient_cfg',{[k]:!b.classList.contains('on')
 d.appendChild(b);$('ambToggles').appendChild(d);}
 /* unlim34: 先 get ambient 读板子真值再发反值，pending 期间禁用。
    旧版按可能过期的 S.ambient 发反值，状态过期时会反向开灯抢蓝牙。 */
-$('ambMaster').onclick=async()=>{const b=$('ambMaster');if(b.disabled)return;b.disabled=true;
+$('ambMaster').onclick=async()=>{const b=$('ambMaster');if(b.disabled||ambPending)return;
+if(otaBusyBoard){log('OTA 进行中，氛围灯开关已禁用');return;}
+ambPending=true;paint(); /* unlim35: pending 期间 paint/refresh 不能重新启用 */
 try{const cur=await get('ambient');S.ambient=!!cur.enabled;
 await set('ambient',{enabled:!cur.enabled});log('氛围灯 -> '+(!cur.enabled?'开':'关'));await refresh();}
 catch(e){log('失败：'+e.message+'（先 PIN 认证）');}
-finally{b.disabled=!C().cmd;paint();}};
+finally{ambPending=false;paint();}};
 const colors=['#ff3700','#ff0000','#ff40a0','#00c853','#2979ff','#aa00ff','#00e5ff','#ffffff'];
 const rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
 for(const c of colors){const b=document.createElement('button');b.className='swatch';b.style.background=c;
@@ -260,9 +270,29 @@ seg('energySim',[['regen','回收'],['accel','急加速'],['none','停']],
 async v=>{try{await set('ambient_cfg',{energySim:v});log('能量模拟 '+v);}catch(e){log('失败：'+e.message);}});
 seg('nagModes',[[0,'A'],[1,'B'],[3,'C'],[7,'H']],
 async v=>{try{await set('nag',{mode:v});await refresh();}catch(e){log('失败：'+e.message);}});
-/* 热点 */
-$('wifiAp').onclick=async()=>{try{await set('wifi_ap',{enabled:!S.wifiAp,timeoutSec:600});await refresh();}catch(e){log('失败：'+e.message);}};
-$('wifiAuto').onclick=async()=>{try{await set('wifi_auto',{enabled:!S.wifiAuto});await refresh();}catch(e){log('失败：'+e.message);}};
+/* 热点 unlim35: 两开关都先 get wifi 读板子真值再发反值（旧版按可能
+   过期的 S 状态 toggle，过期时会把 wifi_auto 误写 false 持久化，
+   拔插重启后热点永不出来）。关 wifi_auto 二次确认。 */
+$('wifiAp').onclick=async()=>{if(wifiPending)return;wifiPending=true;paint();
+try{const cur=await get('wifi');S.wifiAp=!!cur.apActive;S.wifiAuto=!!cur.autoStart;
+await set('wifi_ap',{enabled:!cur.apActive,timeoutSec:600});
+log('临时热点 -> '+(!cur.apActive?'开':'关'));await refresh();}
+catch(e){log('失败：'+e.message+'（先 PIN 认证）');}
+finally{wifiPending=false;paint();}};
+$('wifiAuto').onclick=async()=>{if(wifiPending)return;wifiPending=true;paint();
+try{const cur=await get('wifi');S.wifiAuto=!!cur.autoStart;const target=!cur.autoStart;
+if(!target&&!confirm('确定关「开机自动开热点」？关了以后重启/拔插热点不会自动开，只能先蓝牙连后台再开。')){log('已取消关开机自动开热点');return;}
+await set('wifi_auto',{enabled:target});
+log('开机自动开热点 -> '+(target?'开':'关'));await refresh();}
+catch(e){log('失败：'+e.message+'（先 PIN 认证）');}
+finally{wifiPending=false;paint();}};
+/* unlim35: 独立重启热点，恒发 wifi_ap enabled=true，不看开关状态 */
+$('wifiRestart').onclick=async()=>{if(wifiPending)return;wifiPending=true;paint();
+try{const r=await set('wifi_ap',{enabled:true,timeoutSec:600});
+log('重启热点 -> '+(r&&r.apActive?'已开 '+r.ssid+' '+r.ip:'已发送')+(r&&'apStartCount'in r?' · 启动'+r.apStartCount+'次':'')+(r&&r.lastApError?' · 错误 '+r.lastApError:''));
+await refresh();}
+catch(e){log('重启热点失败：'+e.message+'（先 PIN 认证）');}
+finally{wifiPending=false;paint();}};
 /* 连接：双板同时连，各自 GATT/RPC/状态互不影响；控制面板按 active 板操作 */
 async function connectBoard(k){const c=C(k);try{
 const dev=await navigator.bluetooth.requestDevice({filters:[{services:[SVC]}]});
@@ -345,7 +375,7 @@ log('云端清单 T2CAN='+(otaEntry('t2can')?.version||'无')+' S3='+(otaEntry('
 async function otaGo(k){const c=C(k),man=c.manifest;if(!man||otaBusyBoard)return;
 if(man.board!==k){log('OTA 中止：板子不匹配');return;}
 if(!confirm('挂 P 挡再刷。给 '+boardLabel(k)+'（'+c.name+'）刷入 '+man.version+'？另一块板保持连接但暂停刷新，中途别断蓝牙、别切后台。'))return;
-otaBusyBoard=k;otaPaint('t2can');otaPaint('s3');const bar=$('otaBar-'+k);
+otaBusyBoard=k;otaPaint('t2can');otaPaint('s3');paint(); /* unlim35: OTA 中禁用氛围灯开关 */const bar=$('otaBar-'+k);
 try{
 $('otaState').textContent=boardLabel(k)+' 下载固件…';
 const r=await fetch(man.file,{cache:'no-store'});if(!r.ok)throw new Error('下载 HTTP '+r.status);
@@ -384,8 +414,26 @@ $('otaState').textContent=boardLabel(k)+' 刷完，板子重启中。等 10 秒�
 log(boardLabel(k)+' OTA 完成，板子重启');
 }catch(e){$('otaState').textContent=boardLabel(k)+' 升级失败：'+e.message;log('OTA 失败：'+e.message);
 try{await set('ota_abort',{},k);}catch(_){}}
-otaBusyBoard='';otaPaint('t2can');otaPaint('s3');}
+otaBusyBoard='';otaPaint('t2can');otaPaint('s3');paint();}
 
+
+/* unlim36: ambient auto-connect (RAM default off) + diag pull.
+   Diag entries page by seq; upload endpoint not wired yet, so the
+   pulled JSON is shown in log + kept in localStorage queue. */
+$('ambAuto').onclick=async()=>{try{const cur=await get('ambient');
+await set('ambient_auto',{enabled:!cur.autoConnect});
+log('氛围灯自动连接 -> '+(!cur.autoConnect?'开':'关'));await refresh();}
+catch(e){log('失败：'+e.message);}};
+$('diagPull').onclick=async()=>{try{let since=+(localStorage.getItem('diagSeq')||0);
+let all=[];for(let i=0;i<8;i++){const d=await rpc({op:'get',target:'diag',since}).then(r=>r.data);
+if(!d.entries||!d.entries.length)break;all=all.concat(d.entries);
+since=d.entries[d.entries.length-1].seq;if(d.entries.length<24)break;}
+localStorage.setItem('diagSeq',since);
+const q=JSON.parse(localStorage.getItem('diagQueue')||'[]').concat(all);
+localStorage.setItem('diagQueue',JSON.stringify(q.slice(-500)));
+$('diagState').textContent='已拉取 '+all.length+' 条，待上传队列 '+Math.min(q.length,500)+' 条';
+log('诊断日志 '+all.length+' 条: '+JSON.stringify(all.slice(-5)));}
+catch(e){log('拉取失败：'+e.message);}};
 </script><script src="studio_hdri.js"></script><script src="car_meta.js"></script><script src="three_studio.min.js"></script>
 <script>(function(){function boot(){try{if(!window.T2CanStudio)throw new Error('no studio');
 window.T2CanStudio.init(document.getElementById('studioCanvas'),{modelKey:'my_legacy',sceneMode:'garage',weather:'sunny',paintHex:'#111111',finish:'gloss',wheelFinish:'stock',rim:'bbs_red',brake:'stock',frontCaliper:'endless_ti',autoRotate:true,chargeState:'off',spoilerStyle:'off',onFirstFrame:function(){var l=document.getElementById('studioLoading');if(l)l.style.display='none';},onReady:function(){var l=document.getElementById('studioLoading');if(l)l.style.display='none';},onError:function(m){var l=document.getElementById('studioLoading');if(l)l.textContent='车模加载失败';}});
