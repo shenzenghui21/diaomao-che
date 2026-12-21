@@ -342,6 +342,38 @@ try{await set('ble',{pin:pp});C().pin=pp;savePin(active,pp);$('pin').value='';$(
    ota_finish{sha256} 后板子重启 */
 const crcTable=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 function crc32(u8){let c=0xFFFFFFFF;for(const b of u8)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+
+/* 2026-12-21 云端双源下载：Cloudflare 主源 + GitHub 兜底。
+   单源 fetch 无超时是今晚下载超时的直接原因：GitHub 慢时页面一直挂着。
+   现在每源有连接超时和停滞超时，失败自动切下一源；下载带进度。
+   前提：Cloudflare 站放行 /firmware.json 与 *-OTA.bin 公开 GET + CORS
+   （固件在 GitHub 本就公开，无秘密；控制台页面仍口令门）。 */
+const FW_SOURCES=['https://che.diaomaoche.dpdns.org/','https://shenzenghui21.github.io/diaomao-che/',''];
+function fwUrls(file){const seen=new Set(),out=[];
+for(const b of FW_SOURCES){const u=b?b+file:file;const abs=new URL(u,location.href).href;
+if(!seen.has(abs)){seen.add(abs);out.push(u);}}
+return out;} /* Cloudflare 主源先试，GitHub 兜底，同源去重；从 GitHub 打开也不先走慢源 */
+async function fetchTimeout(url,ms){const ac=new AbortController();const t=setTimeout(()=>ac.abort(),ms);
+try{return await fetch(url,{cache:'no-store',signal:ac.signal});}finally{clearTimeout(t);}}
+async function fwFetchJson(file){let last;
+for(const u of fwUrls(file)){try{const r=await fetchTimeout(u+(u.includes('?')?'&':'?')+'t='+Date.now(),12000);
+if(!r.ok)throw new Error('HTTP '+r.status);return await r.json();}
+catch(e){last=e;log('清单源失败 '+u+'：'+e.message);}}
+throw new Error('所有云端源都连不上：'+(last&&last.message));}
+async function fwDownload(file,size,onProg){let last;
+for(let attempt=0;attempt<2;attempt++){for(const u of fwUrls(file)){
+try{log('下载固件源：'+u+(attempt?'（重试）':''));
+const r=await fetchTimeout(u,8000);if(!r.ok)throw new Error('HTTP '+r.status);
+if(!r.body||!r.body.getReader){const b=new Uint8Array(await r.arrayBuffer());onProg&&onProg(b.length,size);return b;}
+const rd=r.body.getReader(),chunks=[];let got=0;
+while(true){let stall;const stallP=new Promise((_,rej)=>{stall=setTimeout(()=>rej(new Error('下载停滞 8 秒')),8000);});
+const {done,value}=await Promise.race([rd.read(),stallP]);clearTimeout(stall);
+if(done)break;chunks.push(value);got+=value.length;onProg&&onProg(got,size);}
+const buf=new Uint8Array(got);let off=0;for(const c of chunks){buf.set(c,off);off+=c.length;}
+return buf;}
+catch(e){last=e;log('下载源失败 '+u+'：'+e.message);}}}
+throw new Error('固件下载失败（双源都试过）：'+(last&&last.message));}
+
 const verNum=v=>{const m=String(v||'').match(/(\d+)\s*$/);return m?+m[1]:-1;};
 function otaEntry(k){const all=otaManifestAll||{};
 if(all.boards&&all.boards[k])return{board:k,...all.boards[k]};
@@ -367,9 +399,7 @@ function otaPaint(k){const b=$('otaGo-'+k),c=C(k);if(!b)return;
 b.disabled=!(c.manifest&&c.manifest.board===k&&c.cmd&&c.ota&&!otaBusyBoard);
 b.textContent=c.manifest?(verNum(c.manifest.version)>verNum(c.fw)?'升级 '+boardLabel(k)+' 到 '+c.manifest.version:'重新刷入 '+c.manifest.version):'蓝牙刷入';}
 $('otaCheck').onclick=async()=>{try{$('otaState').textContent='检查中…';
-const r=await fetch('firmware.json?t='+Date.now(),{cache:'no-store'});
-if(!r.ok)throw new Error('manifest HTTP '+r.status);
-otaManifestAll=await r.json();otaSelect();
+otaManifestAll=await fwFetchJson('firmware.json');otaSelect();
 log('云端清单 T2CAN='+(otaEntry('t2can')?.version||'无')+' S3='+(otaEntry('s3')?.version||'无'));
 }catch(e){$('otaState').textContent='检查失败：'+e.message;log('检查更新失败：'+e.message);}};
 async function otaGo(k){const c=C(k),man=c.manifest;if(!man||otaBusyBoard)return;
@@ -378,8 +408,8 @@ if(!confirm('挂 P 挡再刷。给 '+boardLabel(k)+'（'+c.name+'）刷入 '+man
 otaBusyBoard=k;otaPaint('t2can');otaPaint('s3');paint(); /* unlim35: OTA 中禁用氛围灯开关 */const bar=$('otaBar-'+k);
 try{
 $('otaState').textContent=boardLabel(k)+' 下载固件…';
-const r=await fetch(man.file,{cache:'no-store'});if(!r.ok)throw new Error('下载 HTTP '+r.status);
-const buf=new Uint8Array(await r.arrayBuffer());
+const buf=await fwDownload(man.file,man.size,(got,total)=>{const pct=total?Math.round(got/total*100):0;
+bar.style.width=pct+'%';$('otaState').textContent=boardLabel(k)+' 下载固件 '+pct+'%';});
 if(buf.length!==man.size)throw new Error('大小不符 '+buf.length);
 const dig=await crypto.subtle.digest('SHA-256',buf);
 const sha=[...new Uint8Array(dig)].map(b=>b.toString(16).padStart(2,'0')).join('');
