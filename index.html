@@ -36,6 +36,8 @@ small{letter-spacing:.18em;color:var(--mut);font-size:10px}h1{margin:2px 0 0;fon
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:14px 0}
 .eyebrow{font-size:10px;letter-spacing:.18em;color:var(--gold)}h2{margin:4px 0 8px;font-size:18px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid rgba(255,255,255,.06)}
+.row>div{min-width:0;flex:1}.row>button{flex:none;max-width:45%}
+#otaRows .row{flex-direction:column;align-items:stretch}#otaRows .row>button{width:100%;max-width:none}
 .row:first-of-type{border-top:0}.rn{font-size:15px}.rs{color:var(--mut);font-size:12px;margin-top:2px;line-height:1.5}
 .sw{width:52px;height:31px;border-radius:999px;border:0;background:#2c2c31;position:relative;cursor:pointer;flex:none}
 .sw:after{content:"";position:absolute;top:3px;left:3px;width:25px;height:25px;border-radius:50%;background:var(--cream);transition:.2s}
@@ -378,7 +380,7 @@ if(detected&&detected!==k){log('选错板子：点的是 '+boardLabel(k)+'，选
 if(!detected)log('警告：蓝牙名 '+(dev.name||'未知')+' 识别不出板型，按 '+boardLabel(k)+' 连接，云端升级将按此板校验');
 c.dev=dev;c.name=dev.name||'';
 dev.addEventListener('gattserverdisconnected',()=>{c.cmd=null;c.ota=null;c.fw='';
-log(boardLabel(k)+' 已断开（另一块板不受影响）');paintBoard();otaSelect();if(k===active)paint();});
+log(boardLabel(k)+' 已断开（另一块板不受影响）');if(k==='p4')p4Prompted='';paintBoard();otaSelect();if(k===active)paint();});
 const server=await dev.gatt.connect();const svc=await server.getPrimaryService(SVC);
 c.cmd=await svc.getCharacteristic(CMD);
 if(k==='p4'){c.info=await svc.getCharacteristic('5432434e-0002-4000-8000-00805f9b34fb');try{c.ota=await svc.getCharacteristic(OTA);}catch(_){c.ota=null;log('P4 旧固件无蓝牙更新特征，先用 WiFi 热点后台或 USB 装一次 fix4，之后就能蓝牙更新');}}
@@ -431,7 +433,7 @@ function crc32(u8){let c=0xFFFFFFFF;for(const b of u8)c=crcTable[(c^b)&255]^(c>>
 function p4OtaPaint(){const c=C('p4'),b=$('p4OtaGo');if(!b)return;
 b.disabled=!(c.cmd&&c.ota&&!otaBusyBoard&&$('p4OtaFile').files.length);
 if(c.cmd&&!c.ota)$('p4OtaState').textContent='当前 P4 固件不支持蓝牙更新，先用 WiFi 热点后台（192.168.4.1）或 USB 装一次 fix4，之后就能蓝牙更新';
-else if(c.cmd&&c.ota&&!otaBusyBoard)$('p4OtaState').textContent='已连接 '+(c.fw||'')+'，选 OTA bin 后点蓝牙刷入';}
+if(c.cmd&&c.fw&&typeof p4AutoCheck==='function'&&!otaBusyBoard)p4AutoCheck(false);}
 $('p4OtaFile').onchange=p4OtaPaint;
 setInterval(p4OtaPaint,2000);
 function p4OtaCmd(c,text,timeoutMs){return new Promise((res,rej)=>{
@@ -515,13 +517,13 @@ function otaEntry(k){const all=otaManifestAll||{};
 if(all.boards&&all.boards[k])return{board:k,...all.boards[k]};
 if(k==='t2can'&&all.version)return{board:k,...all}; /* 旧单板清单兼容 */
 return null;}
-for(const k of['t2can','s3']){const d=document.createElement('div');d.className='row';d.id='otaRow-'+k;d.hidden=true;
+for(const k of['p4','t2can','s3']){const d=document.createElement('div');d.className='row';d.id='otaRow-'+k;d.hidden=true;
 d.innerHTML=`<div style="flex:1"><div class="rn" id="otaVer-${k}">—</div><div class="rs" id="otaNote-${k}"></div>
 <div style="height:8px;background:#2c2c31;border-radius:99px;margin-top:8px"><div id="otaBar-${k}" style="height:100%;width:0;background:var(--gold);border-radius:99px;transition:width .2s"></div></div></div>
 <button class="btn" id="otaGo-${k}" style="width:auto" disabled>蓝牙刷入</button>`;
-$('otaRows').appendChild(d);d.querySelector('button').onclick=()=>otaGo(k);}
+$('otaRows').appendChild(d);d.querySelector('button').onclick=()=>k==='p4'?p4AutoCheck(true):otaGo(k);}
 function otaSelect(){ /* 双板各自选固件；未连接的板只展示清单不给刷 */
-for(const k of['t2can','s3']){const c=C(k),row=$('otaRow-'+k);c.manifest=null;
+for(const k of['p4','t2can','s3']){const c=C(k),row=$('otaRow-'+k);c.manifest=null;
 if(!otaManifestAll){row.hidden=true;continue;}
 row.hidden=false;const e=otaEntry(k);
 if(!e||!e.file||!e.sha256){$('otaVer-'+k).textContent=boardLabel(k)+' · 暂无云端固件';
@@ -530,14 +532,15 @@ c.manifest=e;
 $('otaVer-'+k).textContent=boardLabel(k)+' 最新 '+e.version+' · '+(e.size/1048576).toFixed(2)+' MB';
 $('otaNote-'+k).textContent=(e.notes||'')+(c.cmd?(c.fw?' · 当前 '+c.fw:''):' · 未连接，先连接此板');
 otaPaint(k);}
-$('otaState').textContent=otaManifestAll?'双板清单已加载，连接哪块刷哪块（一次只刷一块）':'点检查更新查最新固件（自有云端，非 nr）';}
+$('otaState').textContent=otaManifestAll?'三板清单已加载，连接哪块刷哪块（一次只刷一块）':'点检查更新查最新固件（自有云端，非 nr）';}
 function otaPaint(k){const b=$('otaGo-'+k),c=C(k);if(!b)return;
+const newer=c.manifest&&((k==='p4'?p4FixNum(c.manifest.version)>p4FixNum(c.fw):verNum(c.manifest.version)>verNum(c.fw)));
 b.disabled=!(c.manifest&&c.manifest.board===k&&c.cmd&&c.ota&&!otaBusyBoard);
-b.textContent=c.manifest?(verNum(c.manifest.version)>verNum(c.fw)?'升级 '+boardLabel(k)+' 到 '+c.manifest.version:'重新刷入 '+c.manifest.version):'蓝牙刷入';}
+b.textContent=c.manifest?(newer?'升级到 '+c.manifest.version:'重新刷入 '+c.manifest.version):'蓝牙刷入';}
 $('otaCheck').onclick=()=>p4AutoCheck(true);
 /* P4 自动推送：页面打开先拉清单，连上 P4 后比版本，有新版弹窗一键更新 */
-const p4FixNum=v=>{const m=String(v||'').match(/fix(\d+)/);return m?+m[1]:-1;};
-let p4Prompted='';
+function p4FixNum(v){const m=String(v||'').match(/fix(\d+)/);return m?+m[1]:-1;}
+var p4Prompted='';
 async function p4CloudUpdate(e){const c=C('p4'),bar=$('p4OtaBar');
 try{$('p4OtaState').textContent='下载云端固件 '+e.version+'…';
 const buf=await fwDownload(e.file,e.size,(got,total)=>{const pct=total?Math.round(got/total*100):0;
@@ -549,7 +552,7 @@ if(sha!==e.sha256.toLowerCase())throw new Error('SHA256 不符，已中止');
 log('P4 云端固件下载校验通过 '+e.version);
 await p4FlashBuf(buf,e.file,true);
 }catch(err){$('p4OtaState').textContent='自动更新失败：'+err.message;log('P4 自动更新失败：'+err.message);alert('P4 自动更新失败：'+err.message);}}
-async function p4AutoCheck(force){try{
+var p4CheckAt=0;async function p4AutoCheck(force){if(!force&&Date.now()-p4CheckAt<30000)return;p4CheckAt=Date.now();try{
 otaManifestAll=await fwFetchJson('firmware.json');otaSelect();
 const e=otaEntry('p4'),c=C('p4');
 log('云端清单 P4='+(e?.version||'无')+' T2CAN='+(otaEntry('t2can')?.version||'无')+' S3='+(otaEntry('s3')?.version||'无'));
