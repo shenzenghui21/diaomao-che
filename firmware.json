@@ -17,11 +17,11 @@
       "released": "2026-12-25"
     },
     "p4": {
-      "version": "p4-final-fix12-20261225",
-      "file": "p4-fix12-OTA.bin",
-      "size": 1011104,
-      "sha256": "df4e952aa30185da80c12c6d58426e76a10f4733a6a09f732459a447d2b08e96",
-      "notes": "fix12:刹车AND逻辑修AutoHold误报/D挡静止盲区不红/转向锁存1.2s/诊断字段。含fix11抓帧。",
+      "version": "p4-final-fix13-20261225",
+      "file": "p4-fix13-OTA.bin",
+      "size": 1011216,
+      "sha256": "7c5920f8dc6e70009403c3b53ec4ec2584ea3b95b92229a490c20f6e4c0e2706",
+      "notes": "fix13:能量模拟改门控,加速只D挡行驶流动,充电绿无真实充电信号不强制,P挡/静态保持默认色。含fix11抓帧。",
       "released": "2026-12-25"
     }
   }

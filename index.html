@@ -152,7 +152,7 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 <div id="ambToggles"></div>
 <div class="row"><div><div class="rn">驾驶模式</div></div><div class="seg" id="drive"></div></div>
 <div class="row"><div><div class="rn">导航模拟</div><div class="rs">手动模拟，几秒后自动恢复</div></div><div class="seg" id="navSim"></div></div>
-<div class="row"><div><div class="rn">能量模拟</div><div class="rs">加速=默认橙流动，充电=绿流动</div></div><div class="seg" id="energySim"></div></div>
+<div class="row"><div><div class="rn">能量模拟</div><div class="rs">行驶才流动，静态/P挡保持默认色；充电绿待充电信号</div></div><div class="seg" id="energySim"></div></div>
 </section>
 
 
@@ -488,8 +488,8 @@ if(k===active&&window.paintStateColors)paintStateColors(cfg);
 if(k===active){const ord=['RGB','GRB','BGR','RBG','GBR','BRG'][cfg.order||0]||'RGB';
 let eff='默认色 '+S.ambColor+' 应生效；若灯带仍粉色，RGB顺序试 RBG（灯带 G/B 通道反了）';
 if(S.gear==='R')eff='⚠ 倒车状态粉色 255,64,160（固件写死，覆盖默认色；不在 R 挡还粉就是档位误读）';
-else if(cfg.energySim==='accel')eff='能量模拟「加速流动」：默认色流动，不盖默认橙；点「停」恢复常亮';
-else if(cfg.energySim==='charge')eff='能量模拟「充电绿流动」：绿色流动；点「停」恢复默认色';
+else if(cfg.energySim==='accel')eff=(st.energy_eff===2?'加速流动生效中（D挡行驶）':'加速流动已开但未行驶：静态保持默认色');
+else if(cfg.energySim==='charge')eff='充电绿已开但未检测到充电：静态保持默认色（充电信号待抓帧）';
 else if(cfg.navSim==='nav-arrive')eff='⚠ 导航模拟「到达」绿色覆盖默认色';
 else if(cfg.mode&&cfg.mode!=='solid')eff='⚠ 模式非「常亮」，动态效果覆盖默认色';
 else if((cfg.order||0)===3)eff='⚠ RGB顺序=RBG：橙 255,55,0 发成 255,0,55 粉红，换回 RGB 试';
@@ -1011,8 +1011,8 @@ function vstat(t){var e=document.getElementById('voiceStatus');if(e)e.textConten
 function vpcm(f,rate){var r=rate/16000,n=Math.floor(f.length/r),b=new Int16Array(n);for(var i=0;i<n;i++){var x=Math.max(-1,Math.min(1,f[Math.floor(i*r)]));b[i]=x<0?x*32768:x*32767;}var u=new Uint8Array(b.buffer),bin='';for(var j=0;j<u.length;j+=32768)bin+=String.fromCharCode.apply(null,u.subarray(j,j+32768));return btoa(bin);}
 function vplaypcm(b64){if(!vplay){vplay=new (window.AudioContext||window.webkitAudioContext)();vhead=0;}if(vplay.state==='suspended')vplay.resume();var bin=atob(b64),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);var i16=new Int16Array(u.buffer,0,Math.floor(u.byteLength/2)),f=new Float32Array(i16.length);for(var k=0;k<i16.length;k++)f[k]=i16[k]/32768;var buf=vplay.createBuffer(1,f.length,24000);buf.copyToChannel(f,0);var s=vplay.createBufferSource();s.buffer=buf;s.connect(vplay.destination);var gap=vplay.currentTime-vhead;if(vhead&&gap>.05&&gap<2)vlead=Math.min(.5,vlead+.15);var at=Math.max(vplay.currentTime+vlead,vhead);s.start(at);vhead=at+buf.duration;vsrcs.push(s);s.onended=function(){vsrcs=vsrcs.filter(function(x){return x!==s;});};}
 function vstopplay(){vsrcs.forEach(function(s){try{s.stop();}catch(e){}});vsrcs=[];if(vplay)vhead=vplay.currentTime;}
-function vcleanup(){vrun=false;vready=false;if(vo)vo.textContent='🎙 说指令给语音助手';vstopplay();try{vproc&&vproc.disconnect();}catch(e){}try{vsrc&&vsrc.disconnect();}catch(e){}if(vmic)vmic.getTracks().forEach(function(t){t.stop();});try{vctx&&vctx.close();}catch(e){}vproc=vsrc=vmic=vctx=null;}
-function vstop(){vstat('已停止');try{vws&&vws.close(1000);}catch(e){}vws=null;vcleanup();}
+function vcleanup(){vrun=false;vready=false;if(vo)vo.textContent='🎙 说指令给语音助手';vstopplay();try{vproc&&vproc.disconnect();}catch(e){}try{vsrc&&vsrc.disconnect();}catch(e){}if(vmic)vmic.getTracks().forEach(function(t){t.stop();});try{vctx&&vctx.close();}catch(e){}try{vplay&&vplay.close();}catch(e){}vproc=vsrc=vmic=vctx=vplay=null;vhead=0;}
+function vstop(){vstat('已停止（车机界面是蓝牙音频，挂断点这里，车机上点不了）');try{vws&&vws.close(1000);}catch(e){}vws=null;vcleanup();}
 function vconnect(cb){if(vws&&vws.readyState===1){cb&&cb();return;}vstat('连接语音助手…');vws=new WebSocket('wss://voice.diaomaoche.dpdns.org/ws?code=992340');
  vws.onmessage=function(ev){var m;try{m=JSON.parse(ev.data);}catch(e){return;}if(m.relayError)vlog(m.relayError);if(m.setupComplete){vready=true;vqueue.splice(0).forEach(function(f){vws.send(f);});}var sc=m.serverContent;if(!sc)return;if(sc.interrupted)vstopplay();if(sc.inputTranscription&&sc.inputTranscription.text)vlog('你：'+sc.inputTranscription.text,'var(--gold2)');if(sc.outputTranscription&&sc.outputTranscription.text)vlog('小黑小白：'+sc.outputTranscription.text);var parts=(sc.modelTurn&&sc.modelTurn.parts)||[];parts.forEach(function(part){if(part.inlineData&&part.inlineData.data)vplaypcm(part.inlineData.data);});};
  var vto=setTimeout(function(){if(vws&&vws.readyState!==1){vstat('语音连接超时：服务器没响应，检查网络后重点一次');vlog('语音连接超时，未连上');try{vws.close();}catch(e){}vws=null;vcleanup();}},10000); vws.onopen=function(){clearTimeout(vto);vstat('已连接，直接说话');if(vo)vo.textContent='⏹ 停止语音助手';cb&&cb();}; vws.onerror=function(){clearTimeout(vto);vstat('语音连接失败：服务器拒绝/网络不通，重点一次；还不行告诉我');vlog('语音连接失败');}; vws.onclose=function(ev){clearTimeout(vto);var was=vrun;var opened=vready;vcleanup();vws=null;if(was)vstat(opened?'语音已断开':'语音没连上（code '+(ev&&ev.code||'?')+'），重点一次；还不行告诉我');};}
@@ -1022,8 +1022,8 @@ async function vstart(){if(vrun){vstop();return;}vrun=true;vstat('请求麦克�
  catch(e){vrun=false;vstat('麦克风被拒：'+e.message+'（也可打字发指令）');return;}
  vconnect(function(){vctx=new (window.AudioContext||window.webkitAudioContext)();vsrc=vctx.createMediaStreamSource(vmic);vproc=vctx.createScriptProcessor(1024,1,1);
   vproc.onaudioprocess=function(e){if(!vws||vws.readyState!==1)return;if(vplay&&vhead>vplay.currentTime+.1)return;vsend({realtimeInput:{audio:{data:vpcm(e.inputBuffer.getChannelData(0),vctx.sampleRate),mimeType:'audio/pcm;rate=16000'}}});};
-  vsrc.connect(vproc);vproc.connect(vctx.destination);});}
-if(vo)vo.onclick=vstart;
+  vsrc.connect(vproc);var vg=vctx.createGain();vg.gain.value=0;vproc.connect(vg);vg.connect(vctx.destination);});}
+if(vo)vo.onclick=vstart;document.addEventListener('visibilitychange',function(){if(document.hidden&&vrun)vstop();});window.addEventListener('pagehide',function(){if(vrun)vstop();});
 if(vs)vs.onclick=function(){var t=document.getElementById('voiceText').value.trim();if(!t){vstat('先写去哪、做什么，或点上面直接说。');return;}
  vlog('你：'+t,'var(--gold2)');document.getElementById('voiceText').value='';
  vconnect(function(){vsend({clientContent:{turns:[{role:'user',parts:[{text:t}]}],turnComplete:true}});vstat('已发送，等回复…');});};
