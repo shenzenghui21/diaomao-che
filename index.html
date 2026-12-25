@@ -175,18 +175,45 @@ const log=s=>{$('log').textContent+=s+'\n';$('log').scrollTop=1e9;};
 if(!navigator.bluetooth)$('unsupported').hidden=false;
 let lastCmdAt=0,refreshTimer=null;
 function scheduleRefresh(ms){clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{refresh().catch(()=>{});},ms||600);}
-/* 回读校验放后台、防抖只验最后一次，不阻塞点按 */
-function bgVerify(c,check,label){c.verifyGen=(c.verifyGen||0)+1;const gen=c.verifyGen;c.verifyCheck={check,label,gen};clearTimeout(c.verifyTimer);
-c.verifyTimer=setTimeout(async()=>{const v=c.verifyCheck;c.verifyCheck=null;if(!v||v.gen!==c.verifyGen)return;
-/* 回读竞态:在途旧状态包会误报未生效(如 nag_mode 旧值),等新包重试一次再报 */
-for(let i=0;i<2;i++){try{if(c.statsPromise)await c.statsPromise.catch(()=>{});
-await new Promise(r=>setTimeout(r,i?1200:300));
-const st=await p4GetStats(c);c.stats=st;if(v.gen!==c.verifyGen)return;const err=v.check(st);
-if(!err)break;
-if(i===1&&v.gen===c.verifyGen){log(v.label+'未生效：'+err);alert(v.label+'未生效：'+err);}}
-catch(e){if(i===1)log(v.label+'回读失败：'+e.message);}}
-scheduleRefresh(200);},600);}
-function p4Send(c,text){if(text.startsWith('set '))lastCmdAt=Date.now();
+/* 回读校验审计重写(2026-12-25):期望状态表+包序号排水,防旧包/竞态误报。
+   根因:固件每次 set 后主动 notify stats,而 set 前发出的 get 响应包可能在 set 后才到,
+   旧版拿第一包回读就误报未生效(brightness/turnFlash/apRainbow/nag_mode 均中招)。
+   新版:所有开关/滑杆/分段的期望值合并进 c.desired(连点只认最后一次),
+   校验只认 set 后第2包起的新包(排水掉至多一包旧包),不一致须连续三轮新包都确认才弹窗。 */
+function statsPacket(c,m){c.statsSeq=(c.statsSeq||0)+1;m._seq=c.statsSeq;c.lastStats=m;c.stats=m;
+const ls=c.statsListeners||[];c.statsListeners=[];ls.forEach(f=>f(m));}
+function waitStats(c,minSeq,timeoutMs){return new Promise((res,rej)=>{
+if(c.lastStats&&c.lastStats._seq>=minSeq)return res(c.lastStats);
+const t=setTimeout(()=>{c.statsListeners=(c.statsListeners||[]).filter(f=>f!==f2);rej(new Error('P4 状态超时'));},timeoutMs||5000);
+const f2=m=>{if(m._seq>=minSeq){clearTimeout(t);res(m);}else(c.statsListeners=c.statsListeners||[]).push(f2);};
+(c.statsListeners=c.statsListeners||[]).push(f2);});}
+async function freshStats(c,afterSeq){let target=Math.max((c.setSeq||0)+2,(afterSeq||0)+1);
+for(let i=0;i<3;i++){p4Send(c,'get').catch(()=>{});
+try{return await waitStats(c,target,2500);}catch(e){if(i===2)throw e;target=(c.statsSeq||0)+1;}}}
+function bgVerify(c,fields,label){c.desired=c.desired||{};
+for(const[k,v]of Object.entries(fields))c.desired[k]={...v,label,at:Date.now()};
+clearTimeout(c.verifyTimer);
+c.verifyTimer=setTimeout(()=>runVerify(c).catch(()=>{}),700);}
+async function runVerify(c){if(c.verifying){c.verifyAgain=true;return;}c.verifying=true;
+try{let afterSeq=0;
+for(let round=0;round<3;round++){
+const snap={...(c.desired||{})};
+const keys=Object.keys(snap).filter(k=>!snap[k].expires||Date.now()<snap[k].expires);
+Object.keys(snap).forEach(k=>{if(snap[k].expires&&Date.now()>=snap[k].expires&&c.desired[k]&&c.desired[k].at===snap[k].at)delete c.desired[k];});
+if(!keys.length)break;
+let st;try{st=await freshStats(c,afterSeq);}catch(e){log('回读失败：'+e.message);break;}
+afterSeq=st._seq;
+const bad=keys.filter(k=>c.desired[k]&&c.desired[k].at===snap[k].at&&!snap[k].ok(st));
+keys.filter(k=>!bad.includes(k)).forEach(k=>{if(c.desired[k]&&c.desired[k].at===snap[k].at)delete c.desired[k];});
+if(!bad.length)break;
+if(round===2){const msg=bad.map(k=>snap[k].desc(st)).join('；');
+bad.forEach(k=>{if(c.desired[k]&&c.desired[k].at===snap[k].at)delete c.desired[k];});
+log('设置未生效：'+msg);alert('设置未生效：'+msg+'（已三轮新包确认，PIN 不对或固件太旧？）');break;}
+await new Promise(r=>setTimeout(r,1300));}}
+finally{c.verifying=false;scheduleRefresh(200);
+if(c.verifyAgain||Object.keys(c.desired||{}).length){c.verifyAgain=false;clearTimeout(c.verifyTimer);
+c.verifyTimer=setTimeout(()=>runVerify(c).catch(()=>{}),700);}}}
+function p4Send(c,text){if(text.startsWith('set ')){lastCmdAt=Date.now();c.setSeq=c.statsSeq||0;}
 c.sendChain=(c.sendChain||Promise.resolve()).catch(()=>{}).then(()=>c.cmd.writeValue(new TextEncoder().encode(text)));
 return c.sendChain;}
 function p4GetStats(c,retry){if(c.statsPromise)return c.statsPromise;c.statsPromise=new Promise((res,rej)=>{const w={res,rej};c.statsWait=w;
@@ -236,14 +263,17 @@ async function p4Rpc(o,c){
      if(o.navSim!==undefined)cmd+=' nav='+navs[o.navSim];
      if(o.energySim!==undefined)cmd+=' energy='+ens[o.energySim];
      await p4Send(c,cmd+' pin='+pin0);
-     bgVerify(c,st=>{const a=st.ambcfg;if(!a)return'固件太旧没有氛围灯配置，先蓝牙更新 fix5';
-       if(o.mode!==undefined&&a.mode!==modes[o.mode])return'mode 回读 '+a.mode;
-       if(o.brightness!==undefined&&Math.abs(a.brightness-Math.round(o.brightness))>2)return'brightness 回读 '+a.brightness;
-       if(o.turnFlash!==undefined&&!!a.turnFlash!==!!o.turnFlash)return'turnFlash 回读 '+a.turnFlash;
-       if(o.blindFlash!==undefined&&!!a.blindFlash!==!!o.blindFlash)return'blindFlash 回读 '+a.blindFlash;
-       if(o.apRainbow!==undefined&&!!a.apRainbow!==!!o.apRainbow)return'apRainbow 回读 '+a.apRainbow;
-       if(o.driveMode!==undefined&&a.driveMode!==drives[o.driveMode])return'driveMode 回读 '+a.driveMode;
-       return'';},'氛围灯设置');
+     const F={},A=st=>st.ambcfg,exp=Date.now()+7000;
+     if(o.color)F.ambColor={ok:st=>!!A(st)&&A(st).color.join()===o.color.join(),desc:st=>'颜色回读 '+(A(st)?A(st).color:'无(固件太旧)')};
+     if(o.brightness!==undefined)F.ambBright={ok:st=>!!A(st)&&Math.abs(A(st).brightness-Math.round(o.brightness))<=2,desc:st=>'brightness 回读 '+(A(st)?A(st).brightness:'无')};
+     if(o.mode!==undefined)F.ambMode={ok:st=>!!A(st)&&A(st).mode===modes[o.mode],desc:st=>'mode 回读 '+(A(st)?A(st).mode:'无')};
+     if(o.turnFlash!==undefined)F.ambTurn={ok:st=>!!A(st)&&!!A(st).turnFlash===!!o.turnFlash,desc:st=>'turnFlash 回读 '+(A(st)?A(st).turnFlash:'无')};
+     if(o.blindFlash!==undefined)F.ambBlind={ok:st=>!!A(st)&&!!A(st).blindFlash===!!o.blindFlash,desc:st=>'blindFlash 回读 '+(A(st)?A(st).blindFlash:'无')};
+     if(o.apRainbow!==undefined)F.ambAp={ok:st=>!!A(st)&&!!A(st).apRainbow===!!o.apRainbow,desc:st=>'apRainbow 回读 '+(A(st)?A(st).apRainbow:'无')};
+     if(o.driveMode!==undefined)F.ambDrive={ok:st=>!!A(st)&&A(st).driveMode===drives[o.driveMode],desc:st=>'driveMode 回读 '+(A(st)?A(st).driveMode:'无')};
+     if(o.navSim!==undefined)F.ambNav={expires:exp,ok:st=>!!A(st)&&A(st).navSim===navs[o.navSim],desc:st=>'navSim 回读 '+(A(st)?A(st).navSim:'无')};
+     if(o.energySim!==undefined)F.ambEnergy={expires:exp,ok:st=>!!A(st)&&A(st).energySim===ens[o.energySim],desc:st=>'energySim 回读 '+(A(st)?A(st).energySim:'无')};
+     bgVerify(c,F,'氛围灯设置');
      return{data:{ok:1}};}
    if(o.target==='reboot'){await p4Send(c,'reboot pin='+pin0);return{data:{ok:1}};}
    if(o.target==='ble'&&o.pin){await p4Send(c,'set newpin='+o.pin+' pin='+pin0);
@@ -257,11 +287,15 @@ async function p4Rpc(o,c){
    }else{
      await p4Send(c,'set '+key+'='+(o.enabled?1:0)+' pin='+pin);
    }
-   bgVerify(c,st=>{
-     if(key==='ambmaster'&&st.amb_master===undefined)return'固件太旧没有总开关，先蓝牙更新 fix5';
-     if(o.mode!==undefined&&o.enabled===undefined)return st.nag_mode!==o.mode?'模式回读 nag_mode='+st.nag_mode:'';
-     const verify={eap:st.eap_on,nag:st.nag_on,ar:st.ar_on,summon:st.summon_on,auto:st.auto_amb,ambmaster:st.amb_master,wifi:st.wifi_on,wifitemp:st.ap_started}[key];
-     return verify!==undefined&&!!verify!==!!o.enabled?'开关回读 '+key+'='+verify+'（PIN 不对？）':'';},'开关');
+   const F={};
+   if(o.mode!==undefined&&o.enabled===undefined){
+     F.nagMode={ok:st=>st.nag_mode===o.mode,desc:st=>'模式回读 nag_mode='+st.nag_mode};
+   }else{
+     const field={eap:'eap_on',nag:'nag_on',ar:'ar_on',summon:'summon_on',auto:'auto_amb',ambmaster:'amb_master',wifi:'wifi_on',wifitemp:'ap_started',strobe:'strobe',rearfog:'rearfog',seat:'seat',autoshift:'autoshift'}[key];
+     if(field)F[key]={ok:st=>st[field]!==undefined&&!!st[field]===!!o.enabled,
+       desc:st=>st[field]===undefined?'固件太旧没有 '+key+'，先蓝牙更新':'开关回读 '+key+'='+st[field]};
+   }
+   bgVerify(c,F,'开关');
    return{data:{ok:1}};}
  throw new Error('P4 不支持 op '+o.op);}
 function rpc(o,k,timeoutMs){const c=C(k);if(c.proto==='text'){if(!c.cmd)return Promise.reject(new Error(boardLabel(c.key)+' 未连接'));return p4Rpc(o,c);}return new Promise((res,rej)=>{if(!c.cmd)return rej(new Error(boardLabel(c.key)+' 未连接'));
@@ -277,8 +311,8 @@ for(const[k,label,sub]of items){const d=document.createElement('div');d.classNam
 d.innerHTML=`<div><div class="rn">${label}</div><div class="rs">${sub}</div></div>`;
 const b=document.createElement('button');b.className='sw';b.id='sw-'+k;b.disabled=true;
 if(k!=='dms')b.onclick=()=>toggle(k);d.appendChild(b);$('switches').appendChild(d);}
-async function toggle(k){try{await set(k,{enabled:!S[k]});log(k+' -> '+(!S[k]));await refresh();}
-catch(e){log('失败 '+k+'：'+e.message);alert('开关失败：'+e.message);}}
+async function toggle(k){const nv=!S[k];S[k]=nv;paint();try{await set(k,{enabled:nv});log(k+' -> '+nv);scheduleRefresh(800);}
+catch(e){S[k]=!nv;paint();log('失败 '+k+'：'+errMsg(e));alert('开关失败：'+errMsg(e));scheduleRefresh(300);}}
 
 function updateCats(){
   const w=$('catwrap');if(!w)return;
@@ -315,12 +349,13 @@ if(lastCmdAt>refreshStartCmd){scheduleRefresh(600);return;}
 const R={},failed=[];
 targets.forEach((t,i)=>{if(results[i].status==='fulfilled')R[t]=results[i].value;else failed.push(t);});
 const S=SS,home=R.home,tl=R.tlssc_nr,nag=R.nag,wifi=R.wifi,amb=R.ambient,cfg=R.ambient_cfg,dms=R.dms,seat=R.seat;
-if(tl){S.eap=!!(tl.banned&&tl.restore);S.tlssc_nr=!!tl.enabled;}
-if(home)S.sru=!!(home.sru&&home.sru.enabled);
-if(nag){S.nag=!!nag.enabled;S.nagMode=nag.mode;}
+const stalePkt=c.stats&&c.setSeq!==undefined&&(c.stats._seq||0)<=(c.setSeq||0)+1&&Date.now()-lastCmdAt<4000;if(stalePkt)scheduleRefresh(1500);
+if(tl&&!stalePkt){S.eap=!!(tl.banned&&tl.restore);S.tlssc_nr=!!tl.enabled;}
+if(home&&!stalePkt)S.sru=!!(home.sru&&home.sru.enabled);
+if(nag&&!stalePkt){S.nag=!!nag.enabled;S.nagMode=nag.mode;}
 if(dms)S.dms=!!dms.enabled;
-if(amb){S.ambient=!!amb.enabled;S.ambAuto=!!amb.autoConnect;$('ambAuto').classList.toggle('on',S.ambAuto);$('ambAuto').disabled=!C().cmd||!!otaBusyBoard;$('diagPull').disabled=!C().cmd;$('ambAutoState').textContent=(S.ambAuto?'已开，车醒才连灯':'默认关，重启后也关；手动开才连灯')+(amb.carAwake===false?' · 车睡中':'');}
-if(wifi){S.wifiAp=!!wifi.apActive;S.wifiAuto=!!wifi.autoStart;}
+if(amb&&!stalePkt){S.ambient=!!amb.enabled;S.ambAuto=!!amb.autoConnect;$('ambAuto').classList.toggle('on',S.ambAuto);$('ambAuto').disabled=!C().cmd||!!otaBusyBoard;$('diagPull').disabled=!C().cmd;$('ambAutoState').textContent=(S.ambAuto?'已开，车醒才连灯':'默认关，重启后也关；手动开才连灯')+(amb.carAwake===false?' · 车睡中':'');}
+if(wifi&&!stalePkt){S.wifiAp=!!wifi.apActive;S.wifiAuto=!!wifi.autoStart;}
 if(amb&&k===active)$('ambState').textContent=!amb.enabled?'已关':amb.bleConnected?'已开 · 灯带已连接 · 联动中':amb.otaHold?'已开 · OTA救援占用，重启后恢复':(amb.graceRemainMs>0)?('已开 · 开机等待 '+Math.ceil(amb.graceRemainMs/1000)+' 秒后连灯'):amb.backendHold?('已开 · 后台占用中，点断开后约'+Math.max(1,Math.ceil((amb.backendResumeInMs||15000)/1000))+'秒恢复联动'):('已开 · 灯带连接中'+(amb.lastError?'（'+amb.lastError+'）':''));
 if(wifi&&k===active)$('wifiState').textContent=(wifi.apActive?'热点开 · '+wifi.ssid+' · '+wifi.ip:'热点关')+(wifi.tempActive?' · 临时剩余 '+wifi.tempRemainSec+' 秒':'')+('apStartCount'in wifi?' · 启动'+wifi.apStartCount+'次 · 探测'+(wifi.probeReqCount??0)+(wifi.lastApError?' · 错误 '+wifi.lastApError:''):'')+(wifi.autoStart===false?' · 开机自动开已关（重启后没热点）':'');
 if(home){const g=home.fast&&home.fast.r79&&home.fast.r79.gearName;
@@ -330,11 +365,13 @@ S.blindLeft=!!(home.fast&&home.fast.blindLeft);S.blindRight=!!(home.fast&&home.f
 const bus=home.fast&&home.fast.cantraffic&&home.fast.cantraffic.twaiTrafficOnline;
 if(k===active)$('gear').textContent='档位 '+(g||'—')+' · CAN '+(bus?'有流量':'无流量');}
 if(seat&&k===active)$('seat').textContent='槽位 '+(seat.slots||[]).map(x=>x.valid?'有':'空').join('/');
-if(cfg&&cfg.color){S.ambColor='#'+cfg.color.map(v=>v.toString(16).padStart(2,'0')).join('');
+if(cfg&&cfg.color&&!stalePkt){S.ambColor='#'+cfg.color.map(v=>v.toString(16).padStart(2,'0')).join('');
 if(Date.now()-(window._brightAt||0)>2500){S.bright=cfg.brightness;if(k===active){$('bright').value=cfg.brightness;$('brightVal').textContent=cfg.brightness+'%';}}
 if(k===active)document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.mode));
 if(k===active)document.querySelectorAll('#drive button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.driveMode));
-if(k===active)for(const[kk]of ambToggles)$('at-'+kk).classList.toggle('on',!!cfg[kk]);}
+if(k===active)for(const[kk]of ambToggles)$('at-'+kk).classList.toggle('on',!!cfg[kk]);
+if(k===active)document.querySelectorAll('#navSim button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.navSim));
+if(k===active)document.querySelectorAll('#energySim button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.energySim));}
 if(k===active)paint();
 log(boardLabel(k)+' 状态已刷新'+(failed.length?'（'+failed.join('/')+' 超时，其余已更新）':''));}
 /* 氛围灯详细 */
@@ -418,7 +455,7 @@ if(k==='p4'){/* 帧同步: 丢包残缺 JSON 后, 下一包完整 JSON 起始处
 for(const marker of['{"fw":','{"entries":','{"ota":']){const li=buf.lastIndexOf(marker);if(li>0)buf=buf.slice(li);}
 let i0=buf.indexOf('{');if(i0>0)buf=buf.slice(i0);
 /* fix8: 粘连多包 JSON 循环全处理;OTA 回执按 match 校验,迟到旧回执忽略 */
-while(buf.length){let depth=0,inStr=false,esc=false,end=-1;for(let i=0;i<buf.length;i++){const ch=buf[i];if(inStr){if(esc)esc=false;else if(ch==='\\')esc=true;else if(ch==='"')inStr=false;}else if(ch==='"')inStr=true;else if(ch==='{')depth++;else if(ch==='}'){depth--;if(depth===0){end=i;break;}}}if(end<0)break;const txt=buf.slice(0,end+1);buf=buf.slice(end+1);try{const m=JSON.parse(txt);if(m.ota){const w=c.otaWait;if(w&&(!w.match||w.match(m))){c.otaWait=null;clearTimeout(w.timer);w.res(m);}else log('忽略迟到 OTA 回执 '+txt);}else if(c.statsWait){const w=c.statsWait;c.statsWait=null;c.statsPromise=null;clearTimeout(w.timer);w.res(m);}}catch(_){}let j0=buf.indexOf('{');if(j0>0)buf=buf.slice(j0);else if(j0<0)buf='';}
+while(buf.length){let depth=0,inStr=false,esc=false,end=-1;for(let i=0;i<buf.length;i++){const ch=buf[i];if(inStr){if(esc)esc=false;else if(ch==='\\')esc=true;else if(ch==='"')inStr=false;}else if(ch==='"')inStr=true;else if(ch==='{')depth++;else if(ch==='}'){depth--;if(depth===0){end=i;break;}}}if(end<0)break;const txt=buf.slice(0,end+1);buf=buf.slice(end+1);try{const m=JSON.parse(txt);if(m.ota){const w=c.otaWait;if(w&&(!w.match||w.match(m))){c.otaWait=null;clearTimeout(w.timer);w.res(m);}else log('忽略迟到 OTA 回执 '+txt);}else if(m.fw!==undefined){statsPacket(c,m);if(c.statsWait){const w=c.statsWait;c.statsWait=null;c.statsPromise=null;clearTimeout(w.timer);w.res(m);}}else if(c.statsWait){const w=c.statsWait;c.statsWait=null;c.statsPromise=null;clearTimeout(w.timer);w.res(m);}}catch(_){}let j0=buf.indexOf('{');if(j0>0)buf=buf.slice(j0);else if(j0<0)buf='';}
 if(buf.length>16384)buf='';c.buf=buf;return;}
 let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(!line.trim())continue;
 try{const m=JSON.parse(line),pp=c.pending.get(m.id);if(pp){c.pending.delete(m.id);
