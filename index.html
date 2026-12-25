@@ -147,7 +147,7 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 
 
 <section class="card pg" id="data"><div class="eyebrow">DATA · 示例数据</div><h2>车辆数据</h2>
-<div class="warn">示例数据，待 Fleet 授权后接真数据。</div>
+<div class="warn" style="margin:8px 0;padding:9px 12px">示例数据，待 Fleet 授权后接真数据。<button class="btn" id="fleetAuth" style="margin-top:8px;padding:11px">Fleet 授权入口</button><div id="fleetAuthState" style="margin-top:6px">未授权 · 点上面看说明</div></div>
 <div class="grid2">
 <div class="stat"><span>电量</span><b>72%</b><span>续航约 318 km</span></div>
 <div class="stat"><span>今日能耗</span><b>142 Wh/km</b><span>示例</span></div>
@@ -867,6 +867,7 @@ mask.querySelectorAll('.ctrlBtn').forEach(function(b){
   document.getElementById('ctrlState').textContent='示例：'+names[k]+(b.classList.contains('on')?' 已模拟开启':' 已模拟关闭')+'（Fleet 未授权，未下发车辆）';
  };
 });
+var fa=document.getElementById('fleetAuth');if(fa)fa.onclick=function(){document.getElementById('fleetAuthState').textContent='授权入口已留好：OAuth 还没开，等你叫开始再走授权，授权后这里接真数据/真车控。现在点不会跳转、不会授权。';};
 var temp=22;
 function paintTemp(){document.getElementById('tempVal').textContent=temp.toFixed(1)+'°';}
 document.getElementById('tempDown').onclick=function(){temp=Math.max(15,temp-0.5);paintTemp();document.getElementById('ctrlState').textContent='示例：目标温度 '+temp.toFixed(1)+'°（未下发车辆）';};
