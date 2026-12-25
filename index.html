@@ -86,7 +86,7 @@ nav a.on{color:var(--gold)}
 <div class="preview" id="preview"></div>
 <div class="row"><div><div class="rn">氛围灯总开关</div><div class="rs" id="ambState">—</div></div>
 <button class="sw" id="ambMaster" disabled><i></i></button></div>
-<div class="row"><div><div class="rn">氛围灯自动连接</div><div class="rs" id="ambAutoState">默认关，重启后也关；手动开才连灯，车睡自动停</div></div>
+<div class="row"><div><div class="rn">氛围灯自动连接</div><div class="rs" id="ambAutoState">首次默认关，手动开后保存，重启保持；车睡自动停</div></div>
 <button class="sw" id="ambAuto" disabled><i></i></button></div>
 <div class="row"><div><div class="rn">颜色</div><div class="rs">整条单色 · 默认橙</div></div>
 <div class="swatches" id="swatches"></div></div>
@@ -118,7 +118,7 @@ nav a.on{color:var(--gold)}
 <button class="btn sec" id="forgetPin" style="width:auto">忘记 PIN</button></div>
 <div class="row"><div><div class="rn">当前板子</div><div class="rs" id="boardInfo">未连接</div></div></div>
 <div class="row"><div><div class="rn">固件</div><div class="rs" id="fw">—</div></div></div>
-<div class="row"><div><div class="rn">座椅记忆槽（待抓帧，只读）</div><div class="rs" id="seat">—</div></div></div>
+<div class="row"><div><div class="rn">座椅记忆槽（待抓帧，只读）</div><div class="rs" id="seat">—</div></div></div><div class="row"><div><div class="rn">爆闪（待抓帧）</div><div class="rs">默认关 · 无注入，抓帧验证后才启用</div></div><button class="sw" id="pend-strobe" disabled><i></i></button></div><div class="row"><div><div class="rn">后雾灯（待抓帧）</div><div class="rs">默认关 · 无注入，抓帧验证后才启用</div></div><button class="sw" id="pend-rearfog" disabled><i></i></button></div><div class="row"><div><div class="rn">副驾座椅（待抓帧）</div><div class="rs">默认关 · 无注入，抓帧验证后才启用</div></div><button class="sw" id="pend-seat" disabled><i></i></button></div><div class="row"><div><div class="rn">自动换挡（待抓帧）</div><div class="rs">默认关 · 无注入，抓帧验证后才启用</div></div><button class="sw" id="pend-autoshift" disabled><i></i></button></div>
 <div class="row"><div><div class="rn">云端升级</div><div class="rs" id="otaState">打开页面/连上板子自动检查云端新版（自有云端，非 nr）</div></div>
 <button class="btn sec" id="otaCheck" style="width:auto">检查更新</button></div>
 <div id="otaRows"></div>
@@ -329,7 +329,7 @@ function updateCats(){
   $('catState').textContent=label+'（AP/转向/盲区动态预留）';
 }
 function paint(){for(const[k]of items){const b=$('sw-'+k);b.classList.toggle('on',!!S[k]);b.disabled=!C().cmd||k==='dms';}
-$('ambMaster').classList.toggle('on',!!S.ambient);$('ambMaster').disabled=!C().cmd||!!otaBusyBoard;$('ambAuto').classList.toggle('on',!!S.ambAuto);$('ambAuto').disabled=!C().cmd||!!otaBusyBoard;$('diagPull').disabled=!C().cmd; /* unlim35: OTA 中禁用氛围灯开关 */
+$('ambMaster').classList.toggle('on',!!S.ambient);$('ambMaster').disabled=!C().cmd||!!otaBusyBoard;$('ambAuto').classList.toggle('on',!!S.ambAuto);$('ambAuto').disabled=!C().cmd||!!otaBusyBoard;$('diagPull').disabled=!C().cmd;['strobe','rearfog','seat','autoshift'].forEach(k=>{const b=$('pend-'+k);if(b){b.classList.toggle('on',!!(S.pend&&S.pend[k]));b.disabled=!C().cmd;}}); /* unlim35: OTA 中禁用氛围灯开关 */
 $('wifiAp').classList.toggle('on',!!S.wifiAp);$('wifiAp').disabled=!C().cmd||wifiPending;
 $('wifiAuto').classList.toggle('on',!!S.wifiAuto);$('wifiAuto').disabled=!C().cmd||wifiPending;
 $('wifiRestart').disabled=!C().cmd||wifiPending;
@@ -354,7 +354,7 @@ if(tl&&!stalePkt){S.eap=!!(tl.banned&&tl.restore);S.tlssc_nr=!!tl.enabled;}
 if(home&&!stalePkt)S.sru=!!(home.sru&&home.sru.enabled);
 if(nag&&!stalePkt){S.nag=!!nag.enabled;S.nagMode=nag.mode;}
 if(dms)S.dms=!!dms.enabled;
-if(amb&&!stalePkt){S.ambient=!!amb.enabled;S.ambAuto=!!amb.autoConnect;/* 双板同连时非 active 板(T2CAN)的 ambient 回填不许改 DOM,否则与 P4 回填交替覆盖,自动连接开关来回跳 */if(k===active){$('ambAuto').classList.toggle('on',S.ambAuto);$('ambAuto').disabled=!C().cmd||!!otaBusyBoard;$('diagPull').disabled=!C().cmd;$('ambAutoState').textContent=(S.ambAuto?'已开，车醒才连灯':'默认关，重启后也关；手动开才连灯')+(amb.carAwake===false?' · 车睡中':'');}}
+if(amb&&!stalePkt){S.ambient=!!amb.enabled;S.ambAuto=!!amb.autoConnect;/* 双板同连时非 active 板(T2CAN)的 ambient 回填不许改 DOM,否则与 P4 回填交替覆盖,自动连接开关来回跳 */if(k===active){$('ambAuto').classList.toggle('on',S.ambAuto);$('ambAuto').disabled=!C().cmd||!!otaBusyBoard;$('diagPull').disabled=!C().cmd;$('ambAutoState').textContent=(S.ambAuto?'已开，车醒才连灯':'已关，手动开后保存，重启保持')+(amb.carAwake===false?' · 车睡中':'');}}
 if(wifi&&!stalePkt){S.wifiAp=!!wifi.apActive;S.wifiAuto=!!wifi.autoStart;}
 if(amb&&k===active)$('ambState').textContent=!amb.enabled?'已关':amb.bleConnected?'已开 · 灯带已连接 · 联动中':amb.otaHold?'已开 · OTA救援占用，重启后恢复':(amb.graceRemainMs>0)?('已开 · 开机等待 '+Math.ceil(amb.graceRemainMs/1000)+' 秒后连灯'):amb.backendHold?('已开 · 后台占用中，点断开后约'+Math.max(1,Math.ceil((amb.backendResumeInMs||15000)/1000))+'秒恢复联动'):('已开 · 灯带连接中'+(amb.lastError?'（'+amb.lastError+'）':''));
 if(wifi&&k===active)$('wifiState').textContent=(wifi.apActive?'热点开 · '+wifi.ssid+' · '+wifi.ip:'热点关')+(wifi.tempActive?' · 临时剩余 '+wifi.tempRemainSec+' 秒':'')+('apStartCount'in wifi?' · 启动'+wifi.apStartCount+'次 · 探测'+(wifi.probeReqCount??0)+(wifi.lastApError?' · 错误 '+wifi.lastApError:''):'')+(wifi.autoStart===false?' · 开机自动开已关（重启后没热点）':'');
@@ -364,7 +364,7 @@ S.turnLeft=!!(home.fast&&home.fast.turnLeft);S.turnRight=!!(home.fast&&home.fast
 S.blindLeft=!!(home.fast&&home.fast.blindLeft);S.blindRight=!!(home.fast&&home.fast.blindRight);
 const bus=home.fast&&home.fast.cantraffic&&home.fast.cantraffic.twaiTrafficOnline;
 if(k===active)$('gear').textContent='档位 '+(g||'—')+' · CAN '+(bus?'有流量':'无流量');}
-if(seat&&k===active)$('seat').textContent='槽位 '+(seat.slots||[]).map(x=>x.valid?'有':'空').join('/');
+if(c.stats&&k===active&&!stalePkt){S.pend=S.pend||{};['strobe','rearfog','seat','autoshift'].forEach(kk=>{if(c.stats[kk]!==undefined)S.pend[kk]=!!c.stats[kk];});} if(seat&&k===active)$('seat').textContent='槽位 '+(seat.slots||[]).map(x=>x.valid?'有':'空').join('/');
 if(cfg&&cfg.color&&!stalePkt){S.ambColor='#'+cfg.color.map(v=>v.toString(16).padStart(2,'0')).join('');
 if(Date.now()-(window._brightAt||0)>2500){S.bright=cfg.brightness;if(k===active){$('bright').value=cfg.brightness;$('brightVal').textContent=cfg.brightness+'%';}}
 if(k===active)document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.mode));
@@ -435,6 +435,7 @@ log('重启热点 -> '+(r&&r.apActive?'已开 '+r.ssid+' '+r.ip:'已发送')+(r&
 await refresh();}
 catch(e){log('重启热点失败：'+e.message);alert('重启热点失败：'+e.message);}
 finally{wifiPending=false;paint();}};
+['strobe','rearfog','seat','autoshift'].forEach(k=>{const b=$('pend-'+k);if(!b)return;b.onclick=()=>{S.pend=S.pend||{};const nv=!S.pend[k];S.pend[k]=nv;paint();set(k,{enabled:nv}).then(()=>{log(k+'(待抓帧) -> '+(nv?'开':'关'));scheduleRefresh(800);}).catch(e=>{S.pend[k]=!nv;paint();log('失败：'+e.message);alert('此项失败：'+e.message);});};});
 /* 连接：双板同时连，各自 GATT/RPC/状态互不影响；控制面板按 active 板操作 */
 async function connectBoard(k){const c=C(k);try{
 const dev=await navigator.bluetooth.requestDevice({filters:[{services:[SVC]}]});
