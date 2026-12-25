@@ -9,11 +9,11 @@
       "version": "unlim36"
     },
     "s3": {
-      "version": "s3-final-fix7-20261225",
-      "file": "s3-fix7-OTA.bin",
-      "size": 643568,
-      "sha256": "1856188e9ccadee2eb340ae12fe90f859f69f160587f4a87643d62d49a6c3b09",
-      "notes": "fix7:纯色帧重发+2s重申防卡彩虹/盲区同侧才红闪/AP只D挡/五状态颜色/RGB顺序。经P4蓝牙转发更新。",
+      "version": "s3-final-fix8-20261225",
+      "file": "s3-fix8-OTA.bin",
+      "size": 644048,
+      "sha256": "eb219585f4abcb9521c5a029a4e901d3cc8fca63f9db1fb663466e4c7bfd823f",
+      "notes": "fix8:能量模拟加速=默认橙流动不盖色/充电=绿色流动/停恢复默认常亮。经P4蓝牙转发更新。",
       "released": "2026-12-25"
     },
     "p4": {

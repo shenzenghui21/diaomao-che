@@ -152,7 +152,7 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 <div id="ambToggles"></div>
 <div class="row"><div><div class="rn">驾驶模式</div></div><div class="seg" id="drive"></div></div>
 <div class="row"><div><div class="rn">导航模拟</div><div class="rs">手动模拟，几秒后自动恢复</div></div><div class="seg" id="navSim"></div></div>
-<div class="row"><div><div class="rn">能量模拟</div></div><div class="seg" id="energySim"></div></div>
+<div class="row"><div><div class="rn">能量模拟</div><div class="rs">加速=默认橙流动，充电=绿流动</div></div><div class="seg" id="energySim"></div></div>
 </section>
 
 
@@ -329,7 +329,7 @@ async function p4Rpc(o,c){
    if(t==='ambient')return{data:{enabled:st.amb_master!==undefined?!!st.amb_master:!!st.auto_amb,autoConnect:!!st.auto_amb,bleConnected:!!(st.s3&&st.s3.ble),backendHold:!!st.amb_hold,backendResumeInMs:15000,carAwake:!st.parked_quiet}};
    if(t==='ambient_cfg'){const a=st.ambcfg;if(!a)return{data:{}};
     const modes=['solid','flow','rainbow','music'],drives=['comfort','standard','sport'],
-    navs=['none','nav-left','nav-right','nav-roundabout','nav-arrive'],ens=['none','regen','accel'];
+    navs=['none','nav-left','nav-right','nav-roundabout','nav-arrive'],ens=['none','charge','accel'];
     return{data:{color:a.color,brightness:a.brightness,mode:modes[a.mode]||'solid',
     turnFlash:!!a.turnFlash,blindFlash:!!a.blindFlash,apRainbow:!!a.apRainbow,
     driveMode:drives[a.driveMode]||'standard',navSim:navs[a.navSim]||'none',energySim:ens[a.energySim]||'none',
@@ -343,7 +343,7 @@ async function p4Rpc(o,c){
    const pin0=c.pin||$('pin').value;if(!pin0)throw new Error('先填 PIN（默认 123456）');
    if(o.target==='ambient_cfg'){
      const modes={solid:0,flow:1,rainbow:2,music:3},drives={comfort:0,standard:1,sport:2},
-     navs={none:0,'nav-left':1,'nav-right':2,'nav-roundabout':3,'nav-arrive':4},ens={none:0,regen:1,accel:2};
+     navs={none:0,'nav-left':1,'nav-right':2,'nav-roundabout':3,'nav-arrive':4},ens={none:0,charge:1,accel:2};
      let cmd='set ambcfg';
      if(o.color)cmd+=' r='+o.color[0]+' g='+o.color[1]+' b='+o.color[2];
      if(o.brightness!==undefined)cmd+=' bright='+Math.round(o.brightness);
@@ -484,8 +484,8 @@ if(k===active&&window.paintStateColors)paintStateColors(cfg);
 if(k===active){const ord=['RGB','GRB','BGR','RBG','GBR','BRG'][cfg.order||0]||'RGB';
 let eff='默认色 '+S.ambColor+' 应生效；若灯带仍粉色，RGB顺序试 RBG（灯带 G/B 通道反了）';
 if(S.gear==='R')eff='⚠ 倒车状态粉色 255,64,160（固件写死，覆盖默认色；不在 R 挡还粉就是档位误读）';
-else if(cfg.energySim==='accel')eff='⚠ 能量模拟「急加速」粉红 255,0,60 覆盖默认色，点「停」恢复默认色';
-else if(cfg.energySim==='regen')eff='⚠ 能量模拟「回收」绿色覆盖默认色，点「停」恢复默认色';
+else if(cfg.energySim==='accel')eff='能量模拟「加速流动」：默认色流动，不盖默认橙；点「停」恢复常亮';
+else if(cfg.energySim==='charge')eff='能量模拟「充电绿流动」：绿色流动；点「停」恢复默认色';
 else if(cfg.navSim==='nav-arrive')eff='⚠ 导航模拟「到达」绿色覆盖默认色';
 else if(cfg.mode&&cfg.mode!=='solid')eff='⚠ 模式非「常亮」，动态效果覆盖默认色';
 else if((cfg.order||0)===3)eff='⚠ RGB顺序=RBG：橙 255,55,0 发成 255,0,55 粉红，换回 RGB 试';
@@ -594,7 +594,7 @@ seg('drive',[['comfort','舒适'],['standard','标准'],['sport','运动']],
 async v=>{try{await set('ambient_cfg',{driveMode:v});log('驾驶模式 '+v);scheduleRefresh(800);}catch(e){log('失败：'+e.message);alert('驾驶模式失败：'+e.message);}});
 seg('navSim',[['nav-left','左转'],['nav-right','右转'],['nav-roundabout','环岛'],['nav-arrive','到达'],['none','停']],
 async v=>{try{await set('ambient_cfg',{navSim:v});log('导航模拟 '+v);scheduleRefresh(800);}catch(e){log('失败：'+e.message);alert('导航模拟失败：'+e.message);}});
-seg('energySim',[['regen','回收'],['accel','急加速'],['none','停']],
+seg('energySim',[['accel','加速流动'],['charge','充电绿流动'],['none','停']],
 async v=>{try{await set('ambient_cfg',{energySim:v});log('能量模拟 '+v);scheduleRefresh(800);}catch(e){log('失败：'+e.message);alert('能量模拟失败：'+e.message);}});
 seg('nagModes',[[0,'A'],[1,'B'],[3,'C'],[7,'H']],
 async v=>{S.nagMode=v;try{await set('nag',{mode:v});log('NAG 模式 '+v);scheduleRefresh(800);}catch(e){log('失败：'+e.message);alert('NAG 模式失败：'+e.message);}});
