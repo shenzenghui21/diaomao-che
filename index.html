@@ -226,7 +226,7 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 <nav><a href="#home" class="on"><b>主页</b></a><a href="#ctrl">车控</a><a href="#ambient">氛围灯</a><a href="#data">数据</a><a href="#sys">系统</a></nav>
 <script>
 const SVC='5432434e-0001-4000-8000-00805f9b34fb',CMD='5432434e-0003-4000-8000-00805f9b34fb',RSP='5432434e-0004-4000-8000-00805f9b34fb',OTA='5432434e-0005-4000-8000-00805f9b34fb';
-let otaManifestAll=null,otaBusyBoard='';
+let otaManifestAll=null,otaBusyBoard='';var s3DoneVersion='',s3DoneAt=0,s3DoneConfirmed=false;
 let ambPending=false,wifiPending=false; /* unlim35: pending 不被 paint/refresh 冲掉 */ /* OTA 全局互斥：双板可同时连，但一次只刷一块，避免抢蓝牙带宽 */
 /* 板子区分：按蓝牙名识别，升级只推对应板子固件 */
 const BOARDS={p4:{label:'DIAOMAO-P4（新板）',prefixes:['DIAOMAO-P4']},t2can:{label:'T2CAN（旧板）',prefixes:['T2CAN']},
@@ -477,7 +477,7 @@ if(k===active)for(const[kk]of ambToggles)$('at-'+kk).classList.toggle('on',!!cfg
 if(k===active)document.querySelectorAll('#navSim button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.navSim));
 if(k===active)document.querySelectorAll('#energySim button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.energySim));
 if(k===active&&window.paintStateColors)paintStateColors(cfg);}
-if(k===active)paint();
+if(k===active)paint();if(k==='p4'&&typeof s3CurPaint==='function')s3CurPaint();
 log(boardLabel(k)+' 状态已刷新'+(failed.length?'（'+failed.join('/')+' 超时，其余已更新）':''));}
 /* 氛围灯详细 */
 const ambToggles=[['turnFlash','转向橙闪'],['blindFlash','盲区红闪'],['apRainbow','AP 彩虹流水']];
@@ -691,7 +691,7 @@ const w={match,res,rej};c.otaWait=w;
 w.timer=setTimeout(()=>{if(c.otaWait===w){c.otaWait=null;const e=new Error('P4 OTA 回执超时');e.ackTimeout=true;rej(e);}},timeoutMs||20000);
 p4Send(c,text).catch(e=>{if(c.otaWait===w){clearTimeout(w.timer);c.otaWait=null;}rej(e instanceof Error?e:new Error(errMsg(e)));});});}
 catch(e){if(e.ackTimeout&&attempt<(retries||0)){log('OTA 回执未到,重发确认 '+(attempt+1)+'/'+retries);continue;}throw e;}}}
-async function p4FlashBuf(buf,name,skipConfirm,target){const c=C('p4');const pre=target==='s3'?'s3ota_':'ota_';const stEl=$(target==='s3'?'otaState':'p4OtaState');const barEl=$(target==='s3'?'otaBar-s3':'p4OtaBar');
+async function p4FlashBuf(buf,name,skipConfirm,target,version){const c=C('p4');const pre=target==='s3'?'s3ota_':'ota_';const stEl=$(target==='s3'?'otaCur-s3':'p4OtaState')||$('otaState');const barEl=$(target==='s3'?'otaBar-s3':'p4OtaBar');const lbl=target==='s3'?'S3 ':'P4 ';
 if(!c.cmd||!c.ota||otaBusyBoard)return false;
 const pin=c.pin||$('pin').value;if(!pin){alert('先在系统页填 PIN 认证');return false;}
 if(!skipConfirm&&!confirm('挂 P 挡再刷。蓝牙刷入 '+name+' 到 '+(target==='s3'?'DIAOMAO-S3（不用连 S3，只连 P4 转发，不用拆）':'DIAOMAO-P4')+'？中途别断蓝牙、别切后台，约几分钟。'))return false;
@@ -700,7 +700,7 @@ try{
 if(buf.length<1024||buf[0]!==0xE9)throw new Error('这不是 OTA bin（merged 不能蓝牙刷），选 p4-*-ota.bin');
 const dig=await crypto.subtle.digest('SHA-256',buf);
 const sha=[...new Uint8Array(dig)].map(b=>b.toString(16).padStart(2,'0')).join('');
-stEl.textContent='开始蓝牙传输 '+name+'（'+(buf.length/1048576).toFixed(2)+' MB）…';
+stEl.textContent=lbl+'开始蓝牙传输 '+name+'（'+(buf.length/1048576).toFixed(2)+' MB）…';if(target==='s3')$('otaState').textContent=stEl.textContent;
 let r=await p4OtaCmd(c,pre+'begin size='+buf.length+' sha256='+sha+' pin='+pin,30000,m=>m.ota==='begin'||m.ota==='error');
 if(r.ota!=='begin')throw new Error(r.error==='s3_no_ack'?'S3 旧固件不支持串口更新，先 USB 刷一次 s3 fix6，之后不用拆':pre+'begin 被拒：'+(r.error||r.ota||JSON.stringify(r))+'（PIN 不对？）');
 const WIN=r.windowBytes||8192,PAY=200;let offset=0,win=0,retries=0;stage='传输';
@@ -716,20 +716,23 @@ r=await p4OtaCmd(c,pre+'commit offset='+offset+' len='+len+' crc32='+crc32(chunk
 if(r.ota==='error'&&r.error==='ota_window_retry'){
 if(++retries>50)throw new Error('窗口重试太多次，已中止');
 if(typeof r.expectedOffset==='number'&&r.expectedOffset>offset){offset=r.expectedOffset;win=r.windowIndex;}
-stEl.textContent='窗口重试 @'+offset;continue;}
+stEl.textContent=lbl+'窗口重试 @'+offset;continue;}
 if(r.ota!=='commit')throw new Error(pre+'commit 失败：'+(r.error||r.ota||JSON.stringify(r)));
 offset=r.offset;win=r.windowIndex;retries=0;
 bar.style.width=(offset/buf.length*100)+'%';
-stEl.textContent='蓝牙刷入中 '+Math.round(offset/buf.length*100)+'%';}
+stEl.textContent=lbl+'蓝牙刷入中 '+Math.round(offset/buf.length*100)+'%';}
 stage='finish';try{r=await p4OtaCmd(c,pre+'finish sha256='+sha+' pin='+pin,target==='s3'?30000:10000,m=>m.ota==='finish'||m.ota==='error');}
 catch(e){/* fix8: finish 命令已确认送达,回执丢/已重启断开都按刷完重启处理,不误报、不 abort,重连看版本 */
 if(target!=='s3'){bar.style.width='100%';stEl.textContent='已传完，P4 可能已重启（finish 回执未到：'+errMsg(e)+'）。等 30 秒重新连接确认版本；若仍是旧版再刷一次。';log('P4 蓝牙 OTA finish 阶段异常,按可能已重启处理,重连确认版本：'+errMsg(e));otaBusyBoard='';p4OtaPaint();paint();return true;}
 throw e;}
 if(r.ota!=='finish')throw new Error(pre+'finish 失败：'+(r.error||r.ota||JSON.stringify(r)));
 bar.style.width='100%';
-stEl.textContent=target==='s3'?'刷完，S3 重启中。等 30 秒刷新确认版本（氛围灯 71 秒后恢复）。':'刷完，P4 重启中。等 30 秒重新连接确认版本。';
+if(target==='s3'){s3DoneVersion=version||'';s3DoneAt=Date.now();s3DoneConfirmed=false;
+stEl.textContent='刷完 ✓ 进度 100%，S3 重启中，正在确认当前版本…（目标 '+(version||name)+'）';
+$('otaState').textContent=stEl.textContent;if(version)s3ConfirmVersion(version);}
+else stEl.textContent='刷完，P4 重启中。等 30 秒重新连接确认版本。';
 log((target==='s3'?'S3':'P4')+' 蓝牙 OTA 完成，板子重启');
-}catch(e){stEl.textContent='蓝牙更新失败（'+stage+' 阶段）：'+errMsg(e);log((target==='s3'?'S3':'P4')+' 蓝牙 OTA 失败（'+stage+'）：'+errMsg(e));
+}catch(e){stEl.textContent=lbl+'蓝牙更新失败（'+stage+' 阶段）：'+errMsg(e);if(target==='s3')$('otaState').textContent=stEl.textContent;log((target==='s3'?'S3':'P4')+' 蓝牙 OTA 失败（'+stage+'）：'+errMsg(e));
 try{await p4Send(c,pre+'abort pin='+pin);}catch(_){}}
 otaBusyBoard='';p4OtaPaint();paint();return true;}
 $('p4OtaGo').onclick=async()=>{const f=$('p4OtaFile').files[0];if(!f)return;
@@ -773,21 +776,42 @@ if(all.boards&&all.boards[k])return{board:k,...all.boards[k]};
 if(k==='t2can'&&all.version)return{board:k,...all}; /* 旧单板清单兼容 */
 return null;}
 for(const k of['p4','t2can','s3']){const d=document.createElement('div');d.className='row';d.id='otaRow-'+k;d.hidden=true;
-d.innerHTML=`<div style="flex:1"><div class="rn" id="otaVer-${k}">—</div><div class="rs" id="otaNote-${k}"></div>
+d.innerHTML=`<div style="flex:1"><div class="rn" id="otaVer-${k}">—</div><div class="rs" id="otaNote-${k}"></div><div class="rs" id="otaCur-${k}" style="margin-top:6px;color:var(--gold)"></div>
 <div style="height:8px;background:#2c2c31;border-radius:99px;margin-top:8px"><div id="otaBar-${k}" style="height:100%;width:0;background:var(--gold);border-radius:99px;transition:width .2s"></div></div></div>
 <button class="btn" id="otaGo-${k}" style="width:auto" disabled>蓝牙刷入</button>`;
 $('otaRows').appendChild(d);d.querySelector('button').onclick=()=>k==='p4'?p4AutoCheck(true):k==='s3'?s3CloudUpdate(true):otaGo(k);}
+function s3CurPaint(){const el=$('otaCur-s3');if(!el||otaBusyBoard==='s3')return;const e=otaEntry('s3');if(!e){el.textContent='';return;}
+const sf=C('p4').stats&&C('p4').stats.s3&&C('p4').stats.s3.fw;
+if(s3DoneVersion&&e.version!==s3DoneVersion){s3DoneVersion='';s3DoneConfirmed=false;}
+if(s3DoneVersion){if(sf&&p4FixNum(sf)>=p4FixNum(s3DoneVersion)){s3DoneConfirmed=true;
+el.textContent='刷完 ✓ 已是云端最新 '+e.version+'（当前 '+sf+'）';const b=$('otaBar-s3');if(b)b.style.width='100%';}
+else el.textContent='刷完 ✓ 进度 100%，S3 重启中，正在确认当前版本…（目标 '+s3DoneVersion+'，当前回读 '+(sf||'未回读')+'）';
+return;}
+if(!C('p4').cmd){el.textContent='云端最新 '+e.version+'，连上 DIAOMAO-P4 后显示当前版本';return;}
+if(!sf){el.textContent='云端最新 '+e.version+'（当前 S3 旧固件，先 USB 刷一次 fix6）';return;}
+el.textContent=p4FixNum(e.version)>p4FixNum(sf)?'有新版 '+e.version+'（当前 '+sf+'）':'已是云端最新 '+e.version+'（当前 '+sf+'）';}
+async function s3ConfirmVersion(version){for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,3000));
+if(s3DoneVersion!==version||s3DoneConfirmed)return;const c=C('p4');if(!c.cmd)continue;
+try{const st=await p4GetStats(c);c.stats=st;}catch(_){}
+s3CurPaint();paintBoard();
+const sf=c.stats&&c.stats.s3&&c.stats.s3.fw;
+if(sf&&p4FixNum(sf)>=p4FixNum(version)){log('S3 刷完已确认当前版本 '+sf);return;}}
+if(s3DoneVersion===version&&!s3DoneConfirmed){const el=$('otaCur-s3');const sf=C('p4').stats&&C('p4').stats.s3&&C('p4').stats.s3.fw;
+if(el)el.textContent='刷完 ✓ 进度 100%（目标 '+version+'，当前回读 '+(sf||'未回读')+'），点检查更新再确认';
+log('S3 刷完版本确认超时，当前回读 '+(sf||'未回读'));}}
 function otaSelect(){ /* 双板各自选固件；未连接的板只展示清单不给刷 */
 for(const k of['p4','t2can','s3']){const c=C(k),row=$('otaRow-'+k);c.manifest=null;
 if(!otaManifestAll){row.hidden=true;continue;}
 row.hidden=false;const e=otaEntry(k);
 if(!e||!e.file||!e.sha256){$('otaVer-'+k).textContent=boardLabel(k)+' · 暂无云端固件';
-$('otaNote-'+k).textContent=(e&&e.notes)||'该板子固件未发布，不会刷另一块板的固件';otaPaint(k);continue;}
+$('otaNote-'+k).textContent=(e&&e.notes)||'该板子固件未发布，不会刷另一块板的固件';$('otaCur-'+k).textContent='';otaPaint(k);continue;}
 c.manifest=e;
 $('otaVer-'+k).textContent=boardLabel(k)+' 最新 '+e.version+' · '+(e.size/1048576).toFixed(2)+' MB';
 if(k==='s3'){const sf=C('p4').stats&&C('p4').stats.s3&&C('p4').stats.s3.fw;
 $('otaNote-'+k).textContent=(e.notes||'')+' · 不用连 S3 蓝牙，只连 DIAOMAO-P4，经 P4 转发更新，不用拆'+(C('p4').cmd?(sf?' · 当前 '+sf:' · 当前 S3 旧固件，先 USB 刷一次 fix6'):' · 先连接 DIAOMAO-P4');}
-else $('otaNote-'+k).textContent=(e.notes||'')+(c.cmd?(c.fw?' · 当前 '+c.fw:''):' · 未连接，先连接此板');
+else{$('otaNote-'+k).textContent=(e.notes||'')+(c.cmd?(c.fw?' · 当前 '+c.fw:''):' · 未连接，先连接此板');
+if(otaBusyBoard!==k)$('otaCur-'+k).textContent=!c.cmd?'云端最新 '+e.version+'，连上此板后显示当前版本':(c.fw?(verNum(e.version)>verNum(c.fw)&&k!=='p4'||k==='p4'&&p4FixNum(e.version)>p4FixNum(c.fw)?'有新版 '+e.version+'（当前 '+c.fw+'）':'已是云端最新 '+e.version+'（当前 '+c.fw+'）'):'云端最新 '+e.version);}
+if(k==='s3')s3CurPaint();
 otaPaint(k);}
 $('otaState').textContent=otaManifestAll?'清单已加载：P4/T2CAN 连各自蓝牙刷，S3 不用连、只连 P4 转发刷（一次只刷一块）':'点检查更新查最新固件（自有云端，非 nr）';}
 function otaPaint(k){const b=$('otaGo-'+k),c=C(k);if(!b)return;
@@ -818,15 +842,15 @@ if(!e||!e.file){await p4AutoCheck(true);return;}
 if(!c.cmd||!c.ota){alert('先连接 DIAOMAO-P4，S3 经 P4 蓝牙转发更新，不用拆');return;}
 const sf=c.stats&&c.stats.s3&&c.stats.s3.fw;
 if(!force&&p4FixNum(e.version)<=p4FixNum(sf))return;
-if(!confirm('S3 有新固件 '+e.version+'（当前 '+(sf||'旧固件')+'）\n'+(e.notes||'')+'\n\n经 P4 蓝牙转发刷入，不用拆 S3。挂 P 挡，中途别断蓝牙。'+(sf?'':'\n注意：S3 旧固件可能不支持，需先 USB 刷一次 fix6。')+'\n现在更新？'))return;
+if(!confirm((p4FixNum(e.version)>p4FixNum(sf)?'S3 有新固件 ':'S3 重新刷入 ')+e.version+'（当前 '+(sf||'旧固件')+'）\n'+(e.notes||'')+'\n\n经 P4 蓝牙转发刷入，不用拆 S3。挂 P 挡，中途别断蓝牙。'+(sf?'':'\n注意：S3 旧固件可能不支持，需先 USB 刷一次 fix6。')+'\n现在更新？'))return;
 try{const buf=await fwDownload(e.file,e.size,(got,total)=>{const pct=total?Math.round(got/total*100):0;
-$('otaBar-s3').style.width=pct+'%';$('otaState').textContent='S3 下载固件 '+pct+'%';});
+$('otaBar-s3').style.width=pct+'%';$('otaCur-s3').textContent='S3 下载固件 '+pct+'%（当前 '+(sf||'旧固件')+'）';$('otaState').textContent=$('otaCur-s3').textContent;});
 if(buf.length!==e.size)throw new Error('大小不符 '+buf.length);
 const dig=await crypto.subtle.digest('SHA-256',buf);
 const sha=[...new Uint8Array(dig)].map(b=>b.toString(16).padStart(2,'0')).join('');
 if(sha!==e.sha256.toLowerCase())throw new Error('SHA256 不符，已中止');
-await p4FlashBuf(buf,e.file,true,'s3');
-}catch(err){$('otaState').textContent='S3 更新失败：'+errMsg(err);alert('S3 更新失败：'+errMsg(err));}}
+await p4FlashBuf(buf,e.file,true,'s3',e.version);
+}catch(err){$('otaCur-s3').textContent='S3 更新失败：'+errMsg(err);$('otaState').textContent=$('otaCur-s3').textContent;alert('S3 更新失败：'+errMsg(err));}}
 var p4CheckAt=0;async function p4AutoCheck(force){if(!force&&Date.now()-p4CheckAt<30000)return;p4CheckAt=Date.now();try{
 otaManifestAll=await fwFetchJson('firmware.json');otaSelect();
 const e=otaEntry('p4'),c=C('p4');
