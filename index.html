@@ -150,7 +150,7 @@ function savePin(k,v){try{const o=pinStore();if(v)o[k]=v;else delete o[k];localS
 function clearPin(k){savePin(k,'');C(k).pin='';if(k===active)$('pin').value='';}
 function paintPinState(){const el=$('pinState');if(el)el.textContent=loadPin(active)?'已记住，下次连接自动认证（只存本机）':'未记住';}
 for(const k of['t2can','s3'])CONN[k].pin=loadPin(k);
-async function authBoard(k,pin){await rpc({op:'auth',pin},k);C(k).pin=pin;savePin(k,pin);}
+async function authBoard(k,pin){await rpc({op:'auth',pin},k);C(k).pin=pin;C(k).authed=true;savePin(k,pin);if(k===active){paint();paintBoard();}}
 function detectBoard(name,infoBoard){
 const n=String(name||'').toUpperCase();
 for(const[k,b]of Object.entries(BOARDS))if(b.prefixes.some(x=>n.startsWith(x)))return k;
@@ -167,7 +167,7 @@ const $=i=>document.getElementById(i);
 const log=s=>{$('log').textContent+=s+'\n';$('log').scrollTop=1e9;};
 if(!navigator.bluetooth)$('unsupported').hidden=false;
 function p4Send(c,text){return c.cmd.writeValue(new TextEncoder().encode(text));}
-function p4GetStats(c){return new Promise((res,rej)=>{c.statsWait={res,rej};setTimeout(()=>{if(c.statsWait){c.statsWait=null;rej(new Error('P4 状态超时'));}},8000);p4Send(c,'get').catch(e=>{c.statsWait=null;rej(e);});});}
+function p4GetStats(c){if(c.statsPromise)return c.statsPromise;c.statsPromise=new Promise((res,rej)=>{c.statsWait={res,rej};setTimeout(()=>{if(c.statsWait){c.statsWait=null;c.statsPromise=null;rej(new Error('P4 状态超时'));}},8000);p4Send(c,'get').catch(e=>{c.statsWait=null;c.statsPromise=null;rej(e);});});return c.statsPromise;}
 async function p4Rpc(o,c){
  if(o.op==='info'){const v=await c.info.readValue();return{data:JSON.parse(new TextDecoder().decode(v))};}
  if(o.op==='auth'){c.pin=o.pin||c.pin;return{data:{ok:1}};}
@@ -205,7 +205,7 @@ d.innerHTML=`<div><div class="rn">${label}</div><div class="rs">${sub}</div></di
 const b=document.createElement('button');b.className='sw';b.id='sw-'+k;b.disabled=true;
 if(k!=='dms')b.onclick=()=>toggle(k);d.appendChild(b);$('switches').appendChild(d);}
 async function toggle(k){try{await set(k,{enabled:!S[k]});log(k+' -> '+(!S[k]));await refresh();}
-catch(e){log('失败 '+k+'：'+e.message+'（先 PIN 认证）');}}
+catch(e){log('失败 '+k+'：'+e.message);if(/暂不支持/.test(e.message))alert(e.message);}}
 
 function updateCats(){
   const w=$('catwrap');if(!w)return;
@@ -222,7 +222,7 @@ function updateCats(){
   $('catState').textContent=label+'（AP/转向/盲区动态预留）';
 }
 function paint(){for(const[k]of items){const b=$('sw-'+k);b.classList.toggle('on',!!S[k]);b.disabled=!C().cmd||k==='dms';}
-$('ambMaster').classList.toggle('on',!!S.ambient);$('ambMaster').disabled=!C().cmd||ambPending||!!otaBusyBoard; /* unlim35: OTA 中禁用氛围灯开关 */
+$('ambMaster').classList.toggle('on',!!S.ambient);$('ambMaster').disabled=!C().cmd||ambPending||!!otaBusyBoard;$('ambAuto').classList.toggle('on',!!S.ambAuto);$('ambAuto').disabled=!C().cmd||!!otaBusyBoard;$('diagPull').disabled=!C().cmd; /* unlim35: OTA 中禁用氛围灯开关 */
 $('wifiAp').classList.toggle('on',!!S.wifiAp);$('wifiAp').disabled=!C().cmd||wifiPending;
 $('wifiAuto').classList.toggle('on',!!S.wifiAuto);$('wifiAuto').disabled=!C().cmd||wifiPending;
 $('wifiRestart').disabled=!C().cmd||wifiPending;
@@ -231,7 +231,8 @@ document.querySelectorAll('#ambToggles .sw').forEach(b=>b.disabled=!C().cmd);
 document.querySelectorAll('.seg button').forEach(b=>{if(b.closest('#nagModes'))return;b.disabled=!C().cmd;});
 $('preview').style.background=S.ambColor||'#ff3700';
 $('preview').style.opacity=.25+.75*(S.bright??71)/100;updateCats();}
-async function refresh(k){k=k||active;const c=C(k),SS=c.S;
+async function refresh(k){k=k||active;const c=C(k),SS=c.S;if(c.refreshing)return c.refreshing;c.refreshing=(async()=>{try{return await refreshInner(k,c,SS);}finally{c.refreshing=null;}})();return c.refreshing;}
+async function refreshInner(k,c,SS){
 /* unlim34: allSettled 逐项更新，任一 get 超时不冻结全部状态（旧版 Promise.all
    一项超时整页状态过期，氛围灯开关按过期状态发反值曾反向开灯） */
 const targets=['home','tlssc_nr','nag','wifi','ambient','ambient_cfg','summon','dms','seat'];
@@ -339,11 +340,11 @@ else c.ota=await svc.getCharacteristic(OTA);
 const rsp=await svc.getCharacteristic(RSP);
 await rsp.startNotifications();let buf='';
 rsp.addEventListener('characteristicvaluechanged',e=>{buf+=new TextDecoder().decode(e.target.value);
-if(k==='p4'){try{const m=JSON.parse(buf);buf='';if(c.statsWait){const w=c.statsWait;c.statsWait=null;w.res(m);}}catch(_){if(buf.length>8192)buf='';}return;}
+if(k==='p4'){let i0=buf.indexOf('{');if(i0>0)buf=buf.slice(i0);let depth=0,inStr=false,esc=false,end=-1;for(let i=0;i<buf.length;i++){const ch=buf[i];if(inStr){if(esc)esc=false;else if(ch==='\\')esc=true;else if(ch==='"')inStr=false;}else if(ch==='"')inStr=true;else if(ch==='{')depth++;else if(ch==='}'){depth--;if(depth===0){end=i;break;}}}if(end>=0){const txt=buf.slice(0,end+1);buf=buf.slice(end+1);try{const m=JSON.parse(txt);if(c.statsWait){const w=c.statsWait;c.statsWait=null;c.statsPromise=null;w.res(m);}}catch(_){}}else if(buf.length>16384)buf='';return;}
 let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(!line.trim())continue;
 try{const m=JSON.parse(line),pp=c.pending.get(m.id);if(pp){c.pending.delete(m.id);
 m.ok?pp.res(m):pp.rej(Object.assign(new Error(m.error||'error'),{data:m.data}));}}catch(_){}}});
-paintBoard();if(k===active)$('auth').disabled=$('refresh').disabled=$('reboot').disabled=$('setPin').disabled=false;
+paintBoard();if(k===active){$('auth').disabled=$('refresh').disabled=$('reboot').disabled=$('setPin').disabled=false;paint();}
 const info=await rpc({op:'info'},k);c.fw=info.data.fw||'';
 const ib=detectBoard('',info.data.board);
 if(ib&&ib!==k)log('警告：'+boardLabel(k)+' info.board='+info.data.board+' 与所选板不一致，升级前请核对');
@@ -362,7 +363,7 @@ document.querySelectorAll('#boardTabs button').forEach(b=>b.onclick=()=>{active=
 $('pin').value='';paintPinState();$('auth').disabled=$('refresh').disabled=$('reboot').disabled=$('setPin').disabled=!C().cmd;
 paintBoard();paint();if(C().cmd)refresh().catch(()=>{});});
 setInterval(()=>{for(const k of['p4','t2can','s3'])if(C(k).cmd&&otaBusyBoard!==k)refresh(k).catch(()=>{});},5000);
-$('auth').onclick=async()=>{const v=$('pin').value||C().pin;if(!v)return log('先输入 PIN');try{await authBoard(active,v);$('pin').value='';log(boardLabel(active)+' PIN 认证成功，已记住');await refresh();}catch(e){clearPin(active);log('PIN 不对，已清掉记住的 PIN，请重新输入：'+e.message);$('pin').focus();}};
+$('auth').onclick=async()=>{const v=$('pin').value||C().pin;if(!v)return log('先输入 PIN');try{await authBoard(active,v);}catch(e){clearPin(active);log('PIN 不对，已清掉记住的 PIN，请重新输入：'+e.message);$('pin').focus();return;}$('pin').value='';log(boardLabel(active)+' PIN 认证成功，已记住');paint();refresh().catch(e=>log('状态刷新失败（开关已启用）：'+e.message));};
 $('forgetPin').onclick=()=>{clearPin(active);log(boardLabel(active)+' 已忘记记住的 PIN，下次连接需重新输入');};paintPinState();
 $('refresh').onclick=()=>refresh().catch(e=>log(e.message));
 $('reboot').onclick=async()=>{if(!confirm('重启 '+boardLabel(active)+'？'))return;
