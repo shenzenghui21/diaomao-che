@@ -176,14 +176,14 @@ if(!navigator.bluetooth)$('unsupported').hidden=false;
 let lastCmdAt=0,refreshTimer=null;
 function scheduleRefresh(ms){clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{refresh().catch(()=>{});},ms||600);}
 /* 回读校验放后台、防抖只验最后一次，不阻塞点按 */
-function bgVerify(c,check,label){c.verifyCheck={check,label};clearTimeout(c.verifyTimer);
-c.verifyTimer=setTimeout(async()=>{const v=c.verifyCheck;c.verifyCheck=null;if(!v)return;
+function bgVerify(c,check,label){c.verifyGen=(c.verifyGen||0)+1;const gen=c.verifyGen;c.verifyCheck={check,label,gen};clearTimeout(c.verifyTimer);
+c.verifyTimer=setTimeout(async()=>{const v=c.verifyCheck;c.verifyCheck=null;if(!v||v.gen!==c.verifyGen)return;
 /* 回读竞态:在途旧状态包会误报未生效(如 nag_mode 旧值),等新包重试一次再报 */
 for(let i=0;i<2;i++){try{if(c.statsPromise)await c.statsPromise.catch(()=>{});
 await new Promise(r=>setTimeout(r,i?1200:300));
-const st=await p4GetStats(c);c.stats=st;const err=v.check(st);
+const st=await p4GetStats(c);c.stats=st;if(v.gen!==c.verifyGen)return;const err=v.check(st);
 if(!err)break;
-if(i===1){log(v.label+'未生效：'+err);alert(v.label+'未生效：'+err);}}
+if(i===1&&v.gen===c.verifyGen){log(v.label+'未生效：'+err);alert(v.label+'未生效：'+err);}}
 catch(e){if(i===1)log(v.label+'回读失败：'+e.message);}}
 scheduleRefresh(200);},600);}
 function p4Send(c,text){if(text.startsWith('set '))lastCmdAt=Date.now();
@@ -331,7 +331,7 @@ const bus=home.fast&&home.fast.cantraffic&&home.fast.cantraffic.twaiTrafficOnlin
 if(k===active)$('gear').textContent='档位 '+(g||'—')+' · CAN '+(bus?'有流量':'无流量');}
 if(seat&&k===active)$('seat').textContent='槽位 '+(seat.slots||[]).map(x=>x.valid?'有':'空').join('/');
 if(cfg&&cfg.color){S.ambColor='#'+cfg.color.map(v=>v.toString(16).padStart(2,'0')).join('');
-S.bright=cfg.brightness;if(k===active){$('bright').value=cfg.brightness;$('brightVal').textContent=cfg.brightness+'%';}
+if(Date.now()-(window._brightAt||0)>2500){S.bright=cfg.brightness;if(k===active){$('bright').value=cfg.brightness;$('brightVal').textContent=cfg.brightness+'%';}}
 if(k===active)document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.mode));
 if(k===active)document.querySelectorAll('#drive button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.driveMode));
 if(k===active)for(const[kk]of ambToggles)$('at-'+kk).classList.toggle('on',!!cfg[kk]);}
@@ -361,7 +361,7 @@ const pick=document.createElement('input');pick.type='color';pick.value='#ff3700
 pick.oninput=()=>{S.ambColor=pick.value;paint();};
 pick.onchange=async()=>{try{await set('ambient_cfg',{color:rgb(pick.value)});log('颜色');scheduleRefresh(800);}catch(e){log('失败：'+e.message);alert('颜色失败：'+e.message);}};
 $('swatches').appendChild(pick);
-let bt;$('bright').oninput=e=>{S.bright=+e.target.value;$('brightVal').textContent=S.bright+'%';paint();
+let bt;$('bright').oninput=e=>{window._brightAt=Date.now();S.bright=+e.target.value;$('brightVal').textContent=S.bright+'%';paint();
 clearTimeout(bt);bt=setTimeout(()=>set('ambient_cfg',{brightness:S.bright}).then(()=>{log('亮度 '+S.bright+'%');scheduleRefresh(800);}).catch(e=>{log('失败：'+e.message);alert('亮度失败：'+e.message);}),250);};
 function seg(el,list,fn){for(const[v,label]of list){const b=document.createElement('button');
 b.textContent=label;b.dataset.m=v;b.disabled=true;b.onclick=()=>{b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));fn(v,b);};$(el).appendChild(b);}}
