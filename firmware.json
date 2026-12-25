@@ -9,19 +9,19 @@
       "version": "unlim36"
     },
     "s3": {
-      "version": "s3-final-fix8-20261225",
-      "file": "s3-fix8-OTA.bin",
-      "size": 644048,
-      "sha256": "eb219585f4abcb9521c5a029a4e901d3cc8fca63f9db1fb663466e4c7bfd823f",
-      "notes": "fix8:能量模拟加速=默认橙流动不盖色/充电=绿色流动/停恢复默认常亮。经P4蓝牙转发更新。",
+      "version": "s3-final-fix9-20261225",
+      "file": "s3-fix9-OTA.bin",
+      "size": 644080,
+      "sha256": "6dd33d3cdfda924deda1cd7ae4af4ac2303bcae3ab95ab4bb89461bba044b70b",
+      "notes": "fix9:转向闪烁关时转向色常亮,不漏充电绿/彩虹默认覆盖。经P4转发。",
       "released": "2026-12-25"
     },
     "p4": {
-      "version": "p4-final-fix11-20261225",
-      "file": "p4-fix11-OTA.bin",
-      "size": 1010672,
-      "sha256": "a8b6ed49defb018525f997cd4c6686ba9848ace858431eea35ac10e79a42c45a",
-      "notes": "fix11:抓帧模式(只读不发帧/动作标记/日志拉取)爆闪后雾座椅换挡滚轮一次抓。含fix10全部。",
+      "version": "p4-final-fix12-20261225",
+      "file": "p4-fix12-OTA.bin",
+      "size": 1011104,
+      "sha256": "df4e952aa30185da80c12c6d58426e76a10f4733a6a09f732459a447d2b08e96",
+      "notes": "fix12:刹车AND逻辑修AutoHold误报/D挡静止盲区不红/转向锁存1.2s/诊断字段。含fix11抓帧。",
       "released": "2026-12-25"
     }
   }

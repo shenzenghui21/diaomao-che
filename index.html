@@ -493,7 +493,12 @@ else if(cfg.energySim==='charge')eff='能量模拟「充电绿流动」：绿色
 else if(cfg.navSim==='nav-arrive')eff='⚠ 导航模拟「到达」绿色覆盖默认色';
 else if(cfg.mode&&cfg.mode!=='solid')eff='⚠ 模式非「常亮」，动态效果覆盖默认色';
 else if((cfg.order||0)===3)eff='⚠ RGB顺序=RBG：橙 255,55,0 发成 255,0,55 粉红，换回 RGB 试';
-$('ambDiag').textContent='实际灯效：档位 '+(S.gear||'—')+' · 能量 '+(cfg.energySim||'none')+' · 顺序 '+ord+' · '+eff;}}
+const st=c.stats||{};const bl=st.blind||[0,0];
+if(st.blind_feed)eff='⚠ 盲区信号触发红色（左'+bl[0]+'/右'+bl[1]+'，直跟0x399）';
+else if(bl[0]||bl[1])eff='盲区原始左'+bl[0]+'/右'+bl[1]+'，静止已门控不红（fix12）';
+else if(st.brake)eff='⚠ 刹车状态生效（driver='+st.driver_brake+' apply='+st.brake_apply+'）显示刹车色';
+else if(st.turn)eff='转向中显示转向色'+((cfg.order===1||cfg.order===4)?'；⚠ 顺序'+ord+'会把橙发成绿色，换回 RGB':'');
+$('ambDiag').textContent='实际灯效：档位 '+(S.gear||'—')+' · 转向 '+(st.turn??'—')+' · 盲区 '+bl[0]+'/'+bl[1]+'(喂'+(st.blind_feed??'—')+') · 刹车 '+(st.brake??'—')+'(d'+(st.driver_brake??'—')+'/a'+(st.brake_apply??'—')+') · 速度 '+(st.speed_x100!==undefined?Math.round(st.speed_x100/100):'—')+' · 能量 '+(cfg.energySim||'none')+' · 顺序 '+ord+' · '+eff;}}
 if(k===active)paint();if(k==='p4'&&typeof s3CurPaint==='function')s3CurPaint();
 log(boardLabel(k)+' 状态已刷新'+(failed.length?'（'+failed.join('/')+' 超时，其余已更新）':''));}
 /* 氛围灯详细 */
