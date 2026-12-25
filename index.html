@@ -119,7 +119,7 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 <div id="carStage" style="position:relative;height:168px;cursor:pointer;border-radius:14px;overflow:hidden;background:#0b0b0d;border:1px solid var(--line)">
 <canvas id="studioCanvas" style="width:100%;height:100%;display:block;touch-action:none"></canvas><div id="studioLoading" style="position:absolute;inset:auto 0 10px;text-align:center;color:var(--gold);font-size:12px;pointer-events:none">车模加载中…</div>
 <div id="catDriveLabel">小黑小白 · 驻车站车门旁</div><div id="carCats" data-drive="park"><svg viewBox="0 0 110 92" width="100%"><g transform="translate(28,8)"><ellipse cx="0" cy="52" rx="17" ry="20" fill="#1b1b1f"/><path d="M-14 66 Q0 74 14 66 L12 76 L-12 76Z" fill="#1b1b1f"/><path d="M16 68 Q30 64 27 50" stroke="#1b1b1f" stroke-width="6" fill="none" stroke-linecap="round"/><g class="head"><path d="M-13 -6 L-15 -22 L-3 -13Z" fill="#1b1b1f"/><path d="M13 -6 L15 -22 L3 -13Z" fill="#1b1b1f"/><circle cx="0" cy="0" r="16" fill="#1b1b1f"/><g class="pupils"><circle cx="-6" cy="-1" r="2.6" fill="#f3ead9"/><circle cx="6" cy="-1" r="2.6" fill="#f3ead9"/></g><path d="M-2 5 Q0 7 2 5" stroke="#f3ead9" fill="none" stroke-width="1.4"/></g></g><g transform="translate(80,8)"><ellipse cx="0" cy="52" rx="17" ry="20" fill="#f3ead9"/><path d="M-14 66 Q0 74 14 66 L12 76 L-12 76Z" fill="#f3ead9"/><path d="M16 68 Q30 64 27 50" stroke="#f3ead9" stroke-width="6" fill="none" stroke-linecap="round"/><g class="head"><path d="M-13 -6 L-15 -22 L-3 -13Z" fill="#f3ead9"/><path d="M13 -6 L15 -22 L3 -13Z" fill="#f3ead9"/><circle cx="0" cy="0" r="16" fill="#f3ead9"/><g class="pupils"><circle cx="-6" cy="-1" r="2.6" fill="#1b1b1f"/><circle cx="6" cy="-1" r="2.6" fill="#1b1b1f"/></g><path d="M-2 5 Q0 7 2 5" stroke="#1b1b1f" fill="none" stroke-width="1.4"/></g></g></svg></div></div>
-<div class="rs" style="margin-top:8px">拖动旋转 · 双击复位视角</div><button class="vbig" id="voiceOpen" style="margin-top:10px">🎙 说指令给语音助手</button></section>
+<div class="rs" style="margin-top:8px">拖动旋转 · 双击复位视角</div><button class="vbig" id="voiceOpen" style="margin-top:10px">🎙 说指令给语音助手</button><div class="rs" id="voiceStatus" style="margin-top:6px"></div><div id="voiceLog" style="max-height:96px;overflow:auto;font-size:13px;line-height:1.6;margin-top:4px"></div></section>
 <section class="card" id="home"><div class="eyebrow">HOME</div><h2>核心开关</h2>
 <div id="switches"></div>
 <div class="row"><div><div class="rn">档位 / CAN</div><div class="rs" id="gear">—</div></div>
@@ -831,10 +831,30 @@ function show(id){
 document.querySelectorAll('nav a').forEach(function(a){a.addEventListener('click',function(ev){ev.preventDefault();var id=a.getAttribute('href').slice(1);history.replaceState(null,'','#'+id);show(id);});});
 show((location.hash||'#home').slice(1));
 var vo=document.getElementById('voiceOpen'),vs=document.getElementById('voiceSend');
-if(vo)vo.onclick=function(){window.open('https://voice.diaomaoche.dpdns.org/','_blank');};
-if(vs)vs.onclick=function(){var t=document.getElementById('voiceText').value.trim();
- document.getElementById('voiceState').textContent=t?'已带指令打开语音助手，进去直接说/确认即可。':'先写去哪、做什么，或点上面直接说。';
- window.open('https://voice.diaomaoche.dpdns.org/'+(t?'?q='+encodeURIComponent(t):''),'_blank');};
+var vws=null,vmic=null,vctx=null,vproc=null,vsrc=null,vplay=null,vhead=0,vsrcs=[],vready=false,vqueue=[],vrun=false,vlead=.2;
+function vlog(t,c){var e=document.getElementById('voiceLog');if(!e)return;var d=document.createElement('div');d.textContent=t;if(c)d.style.color=c;e.appendChild(d);e.scrollTop=e.scrollHeight;}
+function vstat(t){var e=document.getElementById('voiceStatus');if(e)e.textContent=t;var e2=document.getElementById('voiceState');if(e2)e2.textContent=t;}
+function vpcm(f,rate){var r=rate/16000,n=Math.floor(f.length/r),b=new Int16Array(n);for(var i=0;i<n;i++){var x=Math.max(-1,Math.min(1,f[Math.floor(i*r)]));b[i]=x<0?x*32768:x*32767;}var u=new Uint8Array(b.buffer),bin='';for(var j=0;j<u.length;j+=32768)bin+=String.fromCharCode.apply(null,u.subarray(j,j+32768));return btoa(bin);}
+function vplaypcm(b64){if(!vplay){vplay=new (window.AudioContext||window.webkitAudioContext)();vhead=0;}if(vplay.state==='suspended')vplay.resume();var bin=atob(b64),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);var i16=new Int16Array(u.buffer,0,Math.floor(u.byteLength/2)),f=new Float32Array(i16.length);for(var k=0;k<i16.length;k++)f[k]=i16[k]/32768;var buf=vplay.createBuffer(1,f.length,24000);buf.copyToChannel(f,0);var s=vplay.createBufferSource();s.buffer=buf;s.connect(vplay.destination);var gap=vplay.currentTime-vhead;if(vhead&&gap>.05&&gap<2)vlead=Math.min(.5,vlead+.15);var at=Math.max(vplay.currentTime+vlead,vhead);s.start(at);vhead=at+buf.duration;vsrcs.push(s);s.onended=function(){vsrcs=vsrcs.filter(function(x){return x!==s;});};}
+function vstopplay(){vsrcs.forEach(function(s){try{s.stop();}catch(e){}});vsrcs=[];if(vplay)vhead=vplay.currentTime;}
+function vcleanup(){vrun=false;vready=false;if(vo)vo.textContent='🎙 说指令给语音助手';vstopplay();try{vproc&&vproc.disconnect();}catch(e){}try{vsrc&&vsrc.disconnect();}catch(e){}if(vmic)vmic.getTracks().forEach(function(t){t.stop();});try{vctx&&vctx.close();}catch(e){}vproc=vsrc=vmic=vctx=null;}
+function vstop(){vstat('已停止');try{vws&&vws.close(1000);}catch(e){}vws=null;vcleanup();}
+function vconnect(cb){if(vws&&vws.readyState===1){cb&&cb();return;}vstat('连接语音助手…');vws=new WebSocket('wss://voice.diaomaoche.dpdns.org/ws?code=992340');
+ vws.onopen=function(){vstat('已连接，直接说话');if(vo)vo.textContent='⏹ 停止语音助手';cb&&cb();};
+ vws.onmessage=function(ev){var m;try{m=JSON.parse(ev.data);}catch(e){return;}if(m.relayError)vlog(m.relayError);if(m.setupComplete){vready=true;vqueue.splice(0).forEach(function(f){vws.send(f);});}var sc=m.serverContent;if(!sc)return;if(sc.interrupted)vstopplay();if(sc.inputTranscription&&sc.inputTranscription.text)vlog('你：'+sc.inputTranscription.text,'var(--gold2)');if(sc.outputTranscription&&sc.outputTranscription.text)vlog('小黑小白：'+sc.outputTranscription.text);var parts=(sc.modelTurn&&sc.modelTurn.parts)||[];parts.forEach(function(part){if(part.inlineData&&part.inlineData.data)vplaypcm(part.inlineData.data);});};
+ vws.onerror=function(){vstat('语音连接出错');};
+ vws.onclose=function(){var was=vrun;vcleanup();vws=null;if(was)vstat('语音已断开');};}
+function vsend(obj){var f=JSON.stringify(obj);if(vready&&vws&&vws.readyState===1)vws.send(f);else vqueue.push(f);}
+async function vstart(){if(vrun){vstop();return;}vrun=true;vstat('请求麦克风…');
+ try{vmic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}});}
+ catch(e){vrun=false;vstat('麦克风被拒：'+e.message+'（也可打字发指令）');return;}
+ vconnect(function(){vctx=new (window.AudioContext||window.webkitAudioContext)();vsrc=vctx.createMediaStreamSource(vmic);vproc=vctx.createScriptProcessor(1024,1,1);
+  vproc.onaudioprocess=function(e){if(!vws||vws.readyState!==1)return;if(vplay&&vhead>vplay.currentTime+.1)return;vsend({realtimeInput:{audio:{data:vpcm(e.inputBuffer.getChannelData(0),vctx.sampleRate),mimeType:'audio/pcm;rate=16000'}}});};
+  vsrc.connect(vproc);vproc.connect(vctx.destination);});}
+if(vo)vo.onclick=vstart;
+if(vs)vs.onclick=function(){var t=document.getElementById('voiceText').value.trim();if(!t){vstat('先写去哪、做什么，或点上面直接说。');return;}
+ vlog('你：'+t,'var(--gold2)');document.getElementById('voiceText').value='';
+ vconnect(function(){vsend({clientContent:{turns:[{role:'user',parts:[{text:t}]}],turnComplete:true}});vstat('已发送，等回复…');});};
 })();
 </script>
 <script>
