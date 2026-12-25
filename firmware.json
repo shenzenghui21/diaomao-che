@@ -17,11 +17,11 @@
       "released": "2026-12-25"
     },
     "p4": {
-      "version": "p4-final-fix10-20261225",
-      "file": "p4-fix10-OTA.bin",
-      "size": 1008800,
-      "sha256": "4f46ccd34d53e96d4e6e3c3dacbd8cdbe537f3832a98c2b7a7aba5fcd51cc3c4",
-      "notes": "fix10:转向锁存防红跳白/警报只跟FCW/五状态颜色后台自选/RGB顺序校准/能量模拟持久化。含fix9全部。",
+      "version": "p4-final-fix11-20261225",
+      "file": "p4-fix11-OTA.bin",
+      "size": 1010672,
+      "sha256": "a8b6ed49defb018525f997cd4c6686ba9848ace858431eea35ac10e79a42c45a",
+      "notes": "fix11:抓帧模式(只读不发帧/动作标记/日志拉取)爆闪后雾座椅换挡滚轮一次抓。含fix10全部。",
       "released": "2026-12-25"
     }
   }

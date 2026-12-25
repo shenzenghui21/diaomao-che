@@ -194,7 +194,11 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 <button class="ctrlBtn" data-k="charge">开始充电<small>示例状态</small></button>
 <button class="ctrlBtn" data-k="camp">露营模式<small>示例状态</small></button>
 <button class="ctrlBtn" data-k="dog">爱犬模式<small>示例状态</small></button></div>
-<div class="ctrlSec">待抓帧（抓帧验证后启用）</div><div class="row"><div><div class="rn">座椅记忆槽（待抓帧，只读）</div><div class="rs" id="seat">—</div></div></div><div class="row"><div><div class="rn">爆闪（待抓帧）</div><div class="rs">待抓帧 · 默认关</div></div><button class="sw" id="pend-strobe" disabled><i></i></button></div><div class="row"><div><div class="rn">后雾灯（待抓帧）</div><div class="rs">待抓帧 · 默认关</div></div><button class="sw" id="pend-rearfog" disabled><i></i></button></div><div class="row"><div><div class="rn">副驾座椅（待抓帧）</div><div class="rs">待抓帧 · 默认关</div></div><button class="sw" id="pend-seat" disabled><i></i></button></div><div class="row"><div><div class="rn">自动换挡（待抓帧）</div><div class="rs">待抓帧 · 默认关</div></div><button class="sw" id="pend-autoshift" disabled><i></i></button></div>
+<div class="ctrlSec">待抓帧（抓帧验证后启用）</div><div class="row"><div><div class="rn">座椅记忆槽（待抓帧，只读）</div><div class="rs" id="seat">—</div></div></div><div class="row"><div><div class="rn">爆闪（待抓帧）</div><div class="rs">待抓帧 · 默认关</div></div><button class="sw" id="pend-strobe" disabled><i></i></button></div><div class="row"><div><div class="rn">后雾灯（待抓帧）</div><div class="rs">待抓帧 · 默认关</div></div><button class="sw" id="pend-rearfog" disabled><i></i></button></div><div class="row"><div><div class="rn">副驾座椅（待抓帧）</div><div class="rs">待抓帧 · 默认关</div></div><button class="sw" id="pend-seat" disabled><i></i></button></div><div class="row"><div><div class="rn">自动换挡（待抓帧）</div><div class="rs">待抓帧 · 默认关</div></div><button class="sw" id="pend-autoshift" disabled><i></i></button></div><div class="row"><div><div class="rn">抓帧模式（只读）</div><div class="rs" id="capState">开始后 P4 只听不发。顺序：基线静置30秒→点标记再做动作，每项3次间隔3秒</div></div><button class="btn sec" id="capToggle" style="width:auto">开始抓帧</button></div>
+<div style="display:flex;flex-wrap:wrap;gap:6px;padding:6px 2px" id="capMarks"></div>
+<div class="row"><div><div class="rn">抓帧日志</div><div class="rs">停止后拉取，复制发给叼毛儿分析</div></div><button class="btn sec" id="capPull" style="width:auto">拉取并复制</button></div>
+<textarea id="capText" readonly style="width:100%;height:90px;display:none;background:#111;color:#d8c690;border:1px solid #444;border-radius:8px"></textarea>
+
 <div id="ctrlState">Fleet 未授权 · 示例界面，未下发车辆</div></section>
 
 <section class="card" id="sys"><div class="eyebrow">SYSTEM</div><h2>连接与系统</h2>
@@ -936,6 +940,31 @@ let ambAutoPending=false;
 $('ambAuto').onclick=()=>{const nv=!S.ambAuto;S.ambAuto=nv;paint();$('ambAutoState').textContent='保存中…';
 set('ambient_auto',{enabled:nv}).then(()=>{log('氛围灯自动连接 -> '+(nv?'开':'关')+'（与总开关独立）');scheduleRefresh(800);})
 .catch(e=>{S.ambAuto=!nv;paint();log('失败：'+errMsg(e));alert('氛围灯自动连接失败：'+errMsg(e));scheduleRefresh(300);});};
+
+/* fix11 抓帧模式:只读日志+动作标记 */
+const CAP_MARKS=[[1,'基线'],[2,'远光拨杆'],[3,'后雾'],[4,'副驾座椅'],[5,'换挡'],[6,'滚轮双击'],[7,'转向']];
+let capOn=false;
+function capCmd(text){const c=C('p4');if(!c.cmd)throw new Error('先连 DIAOMAO-P4');
+ const pin=c.pin||$('pin').value;if(!pin)throw new Error('先填 PIN');
+ return new Promise((res,rej)=>{const w={res,rej};c.statsWait=w;
+  w.timer=setTimeout(()=>{if(c.statsWait===w){c.statsWait=null;c.buf='';rej(new Error('抓帧命令超时'));}},8000);
+  p4Send(c,'cap '+text+' pin='+pin).catch(e=>{if(c.statsWait===w){clearTimeout(w.timer);c.statsWait=null;rej(e);}});});}
+CAP_MARKS.forEach(([n,label])=>{const b=document.createElement('button');b.className='btn sec';b.style.cssText='width:auto;padding:6px 10px;font-size:13px';b.textContent='标记·'+label;
+ b.onclick=async()=>{try{await capCmd('mark='+n);$('capState').textContent='已标记 '+label+'，现在做动作（3次，间隔3秒）';}catch(e){alert(e.message);}};
+ $('capMarks').appendChild(b);});
+$('capToggle').onclick=async()=>{try{const st=await capCmd(capOn?'stop':'start');capOn=!!st.cap_on;
+ $('capToggle').textContent=capOn?'停止抓帧':'开始抓帧';
+ $('capState').textContent=capOn?'抓帧中（只读不发帧）· 先静置30秒基线，再逐项点标记做动作':'已停止 · 共 '+(st.cap_n||0)+' 条，点拉取并复制';
+}catch(e){alert('抓帧失败：'+e.message+'（需 P4 fix11）');}};
+$('capPull').onclick=async()=>{try{$('capState').textContent='拉取中…';let off=0,lines=[];
+ for(let k=0;k<60;k++){const d=await capCmd('pull='+off);if(!d.rec)throw new Error('回包异常，重拉');
+  d.rec.forEach(r=>{lines.push(r[1]===255?('MARK '+parseInt(r[4]||'0',16)+' t='+r[0]):(r[0]+' '+['BODY','CHASSIS','PARTY'][r[1]]+' 0x'+r[2].toString(16).toUpperCase()+' '+r[3]+' '+r[4]));});
+  off+=d.rec.length;if(d.rec.length<40||off>=d.n)break;}
+ const txt='CAPTURE n='+lines.length+'\n'+lines.join('\n');
+ const ta=$('capText');ta.style.display='block';ta.value=txt;
+ try{await navigator.clipboard.writeText(txt);$('capState').textContent='已拉取 '+lines.length+' 条并复制，粘贴发给叼毛儿';}
+ catch(_){ta.select();$('capState').textContent='已拉取 '+lines.length+' 条，长按文本框全选复制';}
+}catch(e){alert('拉取失败：'+e.message);}};
 $('diagPull').onclick=async()=>{try{let since=+(localStorage.getItem('diagSeq')||0);
 let all=[];for(let i=0;i<8;i++){const d=await rpc({op:'get',target:'diag',since}).then(r=>r.data);
 if(!d.entries||!d.entries.length)break;all=all.concat(d.entries);
