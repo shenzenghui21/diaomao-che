@@ -214,16 +214,7 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 <div class="row"><div><div class="rn">板子诊断日志</div><div class="rs" id="diagState">驻车/唤醒/热点/氛围灯/免重启事件，拉取后经手机网络上传</div></div>
 <button class="btn sec" id="diagPull" style="width:auto" disabled>拉取日志</button></div>
 <div id="log"></div></section>
-<section class="card" id="shop"><div class="eyebrow">SHOP</div><h2>各平台下单</h2>
-<div class="row"><input type="text" id="shopQ" placeholder="搜什么：如 瑞幸拿铁 / 猫粮" style="flex:1"></div>
-<div id="shopGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"></div>
-<div class="row"><div><div class="rn">下单比价</div><div class="rs">点上面平台搜同款，把结算到手价（含运费/券后）填进来比，最低价标金；自动抓价被登录/反爬挡，不编价</div></div></div>
-<div id="shopCmp"></div>
-<div class="row"><div class="rs" id="shopBest">填至少两个平台价格自动比</div><button class="btn sec" id="shopCmpClear" style="width:auto">清空</button></div>
-<div class="row"><div><div class="rn">付款</div><div class="rs">下单到付款步必须本人确认（或辅机小额免密限额内）；开车不操作手机，语音说指令转达下单</div></div></div>
-<div class="row"><div><div class="rn">接入方式</div><div class="rs">各平台无公开个人下单接口：点平台打开官方页用登录态搜索下单；自动下单走登录态网页/辅机，登录失效需本人重登（短信/扫码）</div></div></div>
-</section>
-<nav><a href="#home" class="on"><b>主页</b></a><a href="#ctrl">车控</a><a href="#ambient">氛围灯</a><a href="#shop">平台</a><a href="#data">数据</a><a href="#sys">系统</a></nav>
+<nav><a href="#home" class="on"><b>主页</b></a><a href="#ctrl">车控</a><a href="#ambient">氛围灯</a><a href="#data">数据</a><a href="#sys">系统</a></nav>
 <script>
 const SVC='5432434e-0001-4000-8000-00805f9b34fb',CMD='5432434e-0003-4000-8000-00805f9b34fb',RSP='5432434e-0004-4000-8000-00805f9b34fb',OTA='5432434e-0005-4000-8000-00805f9b34fb';
 let otaManifestAll=null,otaBusyBoard='';
@@ -827,10 +818,10 @@ document.getElementById('studioCanvas').addEventListener('dblclick',function(){w
 window.addEventListener('resize',function(){window.T2CanStudio&&window.T2CanStudio.resize&&window.T2CanStudio.resize();});})();</script>
 <script>
 (function(){
-var pages={home:['carmodel','home'],ctrl:['ctrl'],ambient:['ambient'],shop:['shop'],data:['data'],sys:['sys','logsec']};
+var pages={home:['carmodel','home'],ctrl:['ctrl'],ambient:['ambient'],data:['data'],sys:['sys','logsec']};
 var topEls=[].slice.call(document.body.children).filter(function(e){return !e.matches('section,nav,script')});
 function show(id){
- id={nag:'home',voice:'home',wifi:'sys'}[id]||id;
+ id={nag:'home',voice:'home',wifi:'sys',shop:'home'}[id]||id;
  if(!pages[id])id='home';
  Object.keys(pages).forEach(function(k){pages[k].forEach(function(sid){var e=document.getElementById(sid);if(e){e.classList.add('pg');e.classList.toggle('on',k===id);}})});
  topEls.forEach(function(e){e.style.display=(id==='home')?'':'none';});
@@ -839,25 +830,6 @@ function show(id){
 }
 document.querySelectorAll('nav a').forEach(function(a){a.addEventListener('click',function(ev){ev.preventDefault();var id=a.getAttribute('href').slice(1);history.replaceState(null,'','#'+id);show(id);});});
 show((location.hash||'#home').slice(1));
-var SHOPS=[['淘宝','短信登录·88VIP','https://s.taobao.com/search?q='],['拼多多','手机浏览器未登录','https://mobile.yangkeduo.com/search_result.html?search_key='],['京东','登录需重登验证','https://search.jd.com/Search?keyword='],['美团','登录态未确认','https://www.meituan.com/'],['抖音商城','辅机已登录','https://www.douyin.com/search/'],['饿了么','登录态未确认','https://www.ele.me/'],['得物','登录态未确认·比价>30%提醒','https://www.dewu.com/']];
-var sg=document.getElementById('shopGrid');
-if(sg){SHOPS.forEach(function(x){var b=document.createElement('button');b.className='btn sec';b.style.cssText='width:auto;padding:12px 8px;text-align:left';b.innerHTML='<b>'+x[0]+'</b><br><small style="opacity:.7">'+x[1]+'</small>';b.onclick=function(){var q=(document.getElementById('shopQ').value||'').trim();window.open(x[2]+(q?encodeURIComponent(q):''),'_blank');};sg.appendChild(b);});}
-var cmpEl=document.getElementById('shopCmp'),cmpIn={};
-function cmpPaint(){var best=null,bn='';SHOPS.forEach(function(x){var v=parseFloat(cmpIn[x[0]].value);cmpIn[x[0]].style.borderColor='';if(v>0&&(best===null||v<best)){best=v;bn=x[0];}});
- var out=document.getElementById('shopBest');
- if(best!==null){cmpIn[bn].style.borderColor='var(--gold)';var vals=SHOPS.map(function(x){return parseFloat(cmpIn[x[0]].value)}).filter(function(v){return v>0});
-  out.textContent=vals.length>1?('最低：'+bn+' ¥'+best.toFixed(2)+'，比最高省 ¥'+(Math.max.apply(null,vals)-best).toFixed(2)+'，去'+bn+'下单，付款本人确认'):('已填 '+bn+' ¥'+best.toFixed(2)+'，再填一个平台比');}
- else out.textContent='填至少两个平台价格自动比';
- try{var o={};SHOPS.forEach(function(x){o[x[0]]=cmpIn[x[0]].value});localStorage.setItem('shop-cmp-v1',JSON.stringify(o));}catch(e){}}
-if(cmpEl){var saved={};try{saved=JSON.parse(localStorage.getItem('shop-cmp-v1')||'{}')}catch(e){}
- SHOPS.forEach(function(x){var r=document.createElement('div');r.className='row';r.style.paddingTop='5px';r.style.paddingBottom='5px';
-  r.innerHTML='<div class="rn" style="flex:1">'+x[0]+'</div>';
-  var inp=document.createElement('input');inp.type='number';inp.inputMode='decimal';inp.placeholder='到手价 ¥';inp.style.width='110px';inp.value=saved[x[0]]||'';
-  inp.oninput=cmpPaint;cmpIn[x[0]]=inp;r.appendChild(inp);cmpEl.appendChild(r);});
- document.getElementById('shopCmpClear').onclick=function(){SHOPS.forEach(function(x){cmpIn[x[0]].value=''});cmpPaint();};
- cmpPaint();}
-
-
 var vo=document.getElementById('voiceOpen'),vs=document.getElementById('voiceSend');
 var vws=null,vmic=null,vctx=null,vproc=null,vsrc=null,vplay=null,vhead=0,vsrcs=[],vready=false,vqueue=[],vrun=false,vlead=.2;
 function vlog(t,c){var e=document.getElementById('voiceLog');if(!e)return;var d=document.createElement('div');d.textContent=t;if(c)d.style.color=c;e.appendChild(d);e.scrollTop=e.scrollHeight;}
