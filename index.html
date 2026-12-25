@@ -113,7 +113,8 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 <div class="status"><span class="dot" id="dot-p4"></span><span id="conn-p4">DIAOMAO-P4 未连接</span><br><span class="dot" id="dot-t2can"></span><span id="conn-t2can">T2CAN 未连接</span></div></div>
 <div style="display:flex;gap:10px"><button class="btn" id="connect-p4">连接 DIAOMAO-P4</button><button class="btn sec" id="connect-t2can">连接 T2CAN</button></div>
 <div style="display:flex;gap:10px;margin-top:10px"><button class="btn sec" id="disconnect-p4" disabled>断开 P4</button><button class="btn sec" id="disconnect-t2can" disabled>断开 T2CAN</button></div>
-<div class="warn">S3 不用连蓝牙、也搜不到：它只连灯带，控制和更新都只连 DIAOMAO-P4，经 P4 转发。氛围灯联动要在后台断开后才连灯带：开开关 → 点断开 → 约15秒自动恢复联动。后台连着时灯带不连（防抢蓝牙）。</div>
+<div class="row" style="margin-top:10px"><div><div class="rn">上车自动连后台</div><div class="rs" id="autoConnState">首次先手动连一次授权，之后打开本页自动连 DIAOMAO-P4；断开自动重连。右滚轮双按唤醒/停止语音助手（页面要在前台）</div></div><button class="sw on" id="autoConn"><i></i></button></div>
+<div class="warn">S3 不用连蓝牙、也搜不到：它只连灯带，控制和更新都只连 DIAOMAO-P4，经 P4 转发。更新到 S3 fix10 后，后台连着氛围灯也照常联动（双板各连各的），不用再断开后台。锁屏/切后台时页面连不上也开不了麦克风：上车打开本页即可自动连，行车中右滚轮双按说话。</div>
 <div class="seg" id="boardTabs" style="margin-top:12px;justify-content:center"><button data-b="p4" class="on">控制 P4</button><button data-b="t2can">控制 T2CAN</button></div>
 <div class="warn" id="unsupported" hidden>此浏览器不支持 Web Bluetooth。iPhone 请装 <b>Bluefy</b> 打开本页链接（必须 HTTPS）；安卓用 Chrome。</div>
 <div class="warn">顺序：连接 → PIN 认证 → 开关才生效。认证成功后 PIN 只记在本机浏览器，下次自动认证。氛围灯开关在这里，App 里没有。</div>
@@ -274,7 +275,10 @@ function scheduleRefresh(ms){clearTimeout(refreshTimer);refreshTimer=setTimeout(
    旧版拿第一包回读就误报未生效(brightness/turnFlash/apRainbow/nag_mode 均中招)。
    新版:所有开关/滑杆/分段的期望值合并进 c.desired(连点只认最后一次),
    校验只认 set 后第2包起的新包(排水掉至多一包旧包),不一致须连续三轮新包都确认才弹窗。 */
+let wheelSeqSeen=null;
 function statsPacket(c,m){c.statsSeq=(c.statsSeq||0)+1;m._seq=c.statsSeq;c.lastStats=m;c.stats=m;
+if(c.key==='p4'&&typeof m.wheel_seq==='number'){if(wheelSeqSeen===null)wheelSeqSeen=m.wheel_seq;
+else if(m.wheel_seq!==wheelSeqSeen){wheelSeqSeen=m.wheel_seq;document.dispatchEvent(new CustomEvent('diaomao-wheel-wake'));}}
 const ls=c.statsListeners||[];c.statsListeners=[];ls.forEach(f=>f(m));}
 function waitStats(c,minSeq,timeoutMs){return new Promise((res,rej)=>{
 if(c.lastStats&&c.lastStats._seq>=minSeq)return res(c.lastStats);
@@ -632,14 +636,14 @@ catch(e){log('重启热点失败：'+e.message);alert('重启热点失败：'+e.
 finally{wifiPending=false;paint();}};
 ['strobe','rearfog','seat','autoshift'].forEach(k=>{const b=$('pend-'+k);if(!b)return;b.onclick=()=>{S.pend=S.pend||{};const nv=!S.pend[k];S.pend[k]=nv;paint();set(k,{enabled:nv}).then(()=>{log(k+'(待抓帧) -> '+(nv?'开':'关'));scheduleRefresh(800);}).catch(e=>{S.pend[k]=!nv;paint();log('失败：'+e.message);alert('此项失败：'+e.message);});};});
 /* 连接：双板同时连，各自 GATT/RPC/状态互不影响；控制面板按 active 板操作 */
-async function connectBoard(k){const c=C(k);try{
-const dev=await navigator.bluetooth.requestDevice({filters:[{services:[SVC]}]});
+async function connectBoard(k,presetDev){const c=C(k);try{
+const dev=presetDev||await navigator.bluetooth.requestDevice({filters:[{services:[SVC]}]});
 const detected=detectBoard(dev.name||'');
 if(detected&&detected!==k){log('选错板子：点的是 '+boardLabel(k)+'，选到 '+(dev.name||'')+'（'+boardLabel(detected)+'），已取消');return;}
 if(!detected)log('警告：蓝牙名 '+(dev.name||'未知')+' 识别不出板型，按 '+boardLabel(k)+' 连接，云端升级将按此板校验');
 c.dev=dev;c.name=dev.name||'';
 dev.addEventListener('gattserverdisconnected',()=>{c.cmd=null;c.ota=null;c.fw='';if(c.otaWait){const w=c.otaWait;c.otaWait=null;clearTimeout(w.timer);const e=new Error('蓝牙已断开');e.disconnected=true;w.rej(e);}
-log(boardLabel(k)+' 已断开（另一块板不受影响）');if(k==='p4')p4Prompted='';paintBoard();otaSelect();if(k===active)paint();});
+log(boardLabel(k)+' 已断开（另一块板不受影响）');if(k==='p4'){p4Prompted='';wheelSeqSeen=null;if(!manualDisc.p4)setTimeout(()=>autoConnectP4('断开重连'),3000);}paintBoard();otaSelect();if(k===active)paint();});
 const server=await dev.gatt.connect();const svc=await server.getPrimaryService(SVC);
 c.cmd=await svc.getCharacteristic(CMD);
 if(k==='p4'){c.info=await svc.getCharacteristic('5432434e-0002-4000-8000-00805f9b34fb');try{c.ota=await svc.getCharacteristic(OTA);}catch(_){c.ota=null;log('P4 旧固件无蓝牙更新特征，先用 WiFi 热点后台或 USB 装一次 fix4，之后就能蓝牙更新');}}
@@ -664,9 +668,46 @@ paintBoard();otaSelect();log(boardLabel(k)+' info '+JSON.stringify(info.data));
 const tryPin=c.pin||(k===active?$('pin').value:'');if(tryPin){try{await authBoard(k,tryPin);log(boardLabel(k)+' PIN 认证成功（已记住）');}catch(e){clearPin(k);log(boardLabel(k)+' PIN 不对，已清掉记住的 PIN，请在系统页重新输入：'+e.message);if(k===active)$('pin').focus();}}else log(boardLabel(k)+' 未输 PIN，请在系统页输入后认证');
 await refresh(k);if(k===active)paint();if(k==='p4')p4AutoCheck(false);
 }catch(e){log(boardLabel(k)+' 连接失败：'+e.message);}}
-$('connect-p4').onclick=()=>connectBoard('p4');
+/* fix14 上车自动连后台: getDevices() 复用已授权设备,免选设备弹窗。
+   首次必须手动连一次授权;Bluefy 不支持 getDevices 时如实提示。 */
+let autoConnOn=true;try{autoConnOn=localStorage.getItem('diaomao-auto-conn')!=='0';}catch(_){}
+let autoTrying=false;const manualDisc={p4:false};
+function autoState(t){const e=$('autoConnState');if(e)e.textContent=t;}
+async function autoConnectP4(why){
+  if(!autoConnOn||manualDisc.p4||autoTrying||C('p4').cmd)return;
+  if(document.visibilityState!=='visible')return;
+  if(!navigator.bluetooth||!navigator.bluetooth.getDevices){
+    autoState('此浏览器不支持自动连（无 getDevices）：上车点一次「连接 DIAOMAO-P4」');return;}
+  autoTrying=true;
+  try{
+    const devs=await navigator.bluetooth.getDevices();
+    const dev=devs.find(d=>/DIAOMAO-P4/.test(d.name||''));
+    if(!dev){autoState('还没授权过：先手动连一次 DIAOMAO-P4，之后打开本页自动连');return;}
+    autoState('自动连后台中…（'+why+'）');
+    await connectBoard('p4',dev);
+    if(C('p4').cmd)autoState('已自动连后台 · 右滚轮双按唤醒/停止语音助手（页面前台）');
+    else autoState('自动连没连上（车没醒/板子休眠时正常）：开门唤醒车后会自动重试，也可手动点连接');
+  }catch(e){
+    autoState('自动连没连上（车没醒/板子休眠时正常）：开门唤醒车后会自动重试，也可手动点连接');
+  }finally{autoTrying=false;}
+}
+(function(){
+  const t=$('autoConn');
+  const paintAuto=()=>{if(t)t.classList.toggle('on',autoConnOn);};
+  paintAuto();
+  if(t)t.onclick=()=>{autoConnOn=!autoConnOn;paintAuto();
+    try{localStorage.setItem('diaomao-auto-conn',autoConnOn?'1':'0');}catch(_){}
+    if(autoConnOn){manualDisc.p4=false;autoConnectP4('开关打开');}
+    else autoState('自动连已关：上车手动点连接');};
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible')setTimeout(()=>autoConnectP4('回到前台'),600);});
+  window.addEventListener('pageshow',()=>setTimeout(()=>autoConnectP4('打开页面'),800));
+  setInterval(()=>autoConnectP4('定时重试'),20000);
+  setTimeout(()=>autoConnectP4('打开页面'),1200);
+})();
+$('connect-p4').onclick=()=>{manualDisc.p4=false;connectBoard('p4');};
 $('connect-t2can').onclick=()=>connectBoard('t2can');
-function disconnectBoard(k){const c=C(k);try{if(c.dev&&c.dev.gatt&&c.dev.gatt.connected)c.dev.gatt.disconnect();log(boardLabel(k)+' 已断开，氛围灯约15秒后恢复联动');}catch(e){log(boardLabel(k)+' 断开失败：'+e.message);}}
+function disconnectBoard(k){const c=C(k);if(k==='p4'){manualDisc.p4=true;autoState('已手动断开：本次不再自动连，点连接或重开页面恢复');}try{if(c.dev&&c.dev.gatt&&c.dev.gatt.connected)c.dev.gatt.disconnect();log(boardLabel(k)+' 已断开');}catch(e){log(boardLabel(k)+' 断开失败：'+e.message);}}
 $('disconnect-p4').onclick=()=>disconnectBoard('p4');
 $('disconnect-t2can').onclick=()=>disconnectBoard('t2can');
 document.querySelectorAll('#boardTabs button').forEach(b=>b.onclick=()=>{active=b.dataset.b;S=C().S;
@@ -1024,6 +1065,9 @@ async function vstart(){if(vrun){vstop();return;}vrun=true;vstat('请求麦克�
   vproc.onaudioprocess=function(e){if(!vws||vws.readyState!==1)return;if(vplay&&vhead>vplay.currentTime+.1)return;vsend({realtimeInput:{audio:{data:vpcm(e.inputBuffer.getChannelData(0),vctx.sampleRate),mimeType:'audio/pcm;rate=16000'}}});};
   vsrc.connect(vproc);var vg=vctx.createGain();vg.gain.value=0;vproc.connect(vg);vg.connect(vctx.destination);});}
 if(vo)vo.onclick=vstart;document.addEventListener('visibilitychange',function(){if(document.hidden&&vrun)vstop();});window.addEventListener('pagehide',function(){if(vrun)vstop();});
+document.addEventListener('diaomao-wheel-wake',function(){if(document.hidden)return;
+ if(vrun){vstop();vstat('右滚轮双按：语音助手已停止');}
+ else{vstat('右滚轮双按：唤醒语音助手…');vstart();}});
 if(vs)vs.onclick=function(){var t=document.getElementById('voiceText').value.trim();if(!t){vstat('先写去哪、做什么，或点上面直接说。');return;}
  vlog('你：'+t,'var(--gold2)');document.getElementById('voiceText').value='';
  vconnect(function(){vsend({clientContent:{turns:[{role:'user',parts:[{text:t}]}],turnComplete:true}});vstat('已发送，等回复…');});};

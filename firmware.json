@@ -9,19 +9,19 @@
       "version": "unlim36"
     },
     "s3": {
-      "version": "s3-final-fix9-20261225",
-      "file": "s3-fix9-OTA.bin",
-      "size": 644080,
-      "sha256": "6dd33d3cdfda924deda1cd7ae4af4ac2303bcae3ab95ab4bb89461bba044b70b",
-      "notes": "fix9:转向闪烁关时转向色常亮,不漏充电绿/彩虹默认覆盖。经P4转发。",
+      "version": "s3-final-fix10-20261225",
+      "file": "s3-fix10-OTA.bin",
+      "size": 643952,
+      "sha256": "6d67d2c94c8455df52af4141ab99fe47a1a8a5b14700f8d40bb6bfadbc471c6f",
+      "notes": "fix10:后台连着不再挡氛围灯(双板各连各的),上车自动连后台不影响灯。经P4转发。",
       "released": "2026-12-25"
     },
     "p4": {
-      "version": "p4-final-fix13-20261225",
-      "file": "p4-fix13-OTA.bin",
-      "size": 1011216,
-      "sha256": "7c5920f8dc6e70009403c3b53ec4ec2584ea3b95b92229a490c20f6e4c0e2706",
-      "notes": "fix13:能量模拟改门控,加速只D挡行驶流动,充电绿无真实充电信号不强制,P挡/静态保持默认色。含fix11抓帧。",
+      "version": "p4-final-fix14-20261225",
+      "file": "p4-fix14-OTA.bin",
+      "size": 1011984,
+      "sha256": "fb0ef7bcbff18ad569ef44935c2c1d3216e4d7ead549ae680535a836570caf6b",
+      "notes": "fix14:右滚轮双按唤醒语音(0x3C2只读,待实车验证wheel_rx)+转向取消即灭+抓帧含0x3C2。含fix13能量门控/fix11抓帧。",
       "released": "2026-12-25"
     }
   }
