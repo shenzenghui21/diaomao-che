@@ -59,6 +59,7 @@ nav a{color:var(--mut);text-decoration:none}nav a b{color:var(--gold)}
 section.card{display:none}section.card.page-on{display:block}
 body{padding-bottom:96px}
 nav a.on{color:var(--gold)}
+#ctrl .row,#sys .row,#home .row{padding-top:7px;padding-bottom:7px}nav a{flex:1;text-align:center}
 </style>
 <style>
 /* 分页：一页一屏 */
@@ -115,15 +116,14 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 <div class="warn">顺序：连接 → PIN 认证 → 开关才生效。认证成功后 PIN 只记在本机浏览器，下次自动认证。氛围灯开关在这里，App 里没有。</div>
 
 <section class="card" id="carmodel"><div class="eyebrow">MODEL Y</div><h2>我的车</h2>
-<div id="carStage" style="position:relative;height:220px;cursor:pointer;border-radius:14px;overflow:hidden;background:#0b0b0d;border:1px solid var(--line)">
+<div id="carStage" style="position:relative;height:168px;cursor:pointer;border-radius:14px;overflow:hidden;background:#0b0b0d;border:1px solid var(--line)">
 <canvas id="studioCanvas" style="width:100%;height:100%;display:block;touch-action:none"></canvas><div id="studioLoading" style="position:absolute;inset:auto 0 10px;text-align:center;color:var(--gold);font-size:12px;pointer-events:none">车模加载中…</div>
-<div id="catDriveLabel">小黑小白 · 驻车站车门旁</div><div id="carCats" data-drive="park"><svg viewBox="0 0 110 92" width="100%"><g transform="translate(28,8)"><ellipse cx="0" cy="52" rx="17" ry="20" fill="#1b1b1f"/><path d="M-14 66 Q0 74 14 66 L12 76 L-12 76Z" fill="#1b1b1f"/><path d="M16 68 Q30 64 27 50" stroke="#1b1b1f" stroke-width="6" fill="none" stroke-linecap="round"/><g class="head"><path d="M-13 -6 L-15 -22 L-3 -13Z" fill="#1b1b1f"/><path d="M13 -6 L15 -22 L3 -13Z" fill="#1b1b1f"/><circle cx="0" cy="0" r="16" fill="#1b1b1f"/><g class="pupils"><circle cx="-6" cy="-1" r="2.6" fill="#f3ead9"/><circle cx="6" cy="-1" r="2.6" fill="#f3ead9"/></g><path d="M-2 5 Q0 7 2 5" stroke="#f3ead9" fill="none" stroke-width="1.4"/></g></g><g transform="translate(80,8)"><ellipse cx="0" cy="52" rx="17" ry="20" fill="#f3ead9"/><path d="M-14 66 Q0 74 14 66 L12 76 L-12 76Z" fill="#f3ead9"/><path d="M16 68 Q30 64 27 50" stroke="#f3ead9" stroke-width="6" fill="none" stroke-linecap="round"/><g class="head"><path d="M-13 -6 L-15 -22 L-3 -13Z" fill="#f3ead9"/><path d="M13 -6 L15 -22 L3 -13Z" fill="#f3ead9"/><circle cx="0" cy="0" r="16" fill="#f3ead9"/><g class="pupils"><circle cx="-6" cy="-1" r="2.6" fill="#1b1b1f"/><circle cx="6" cy="-1" r="2.6" fill="#1b1b1f"/></g><path d="M-2 5 Q0 7 2 5" stroke="#1b1b1f" fill="none" stroke-width="1.4"/></g></g></svg></div><div id="studioLoading" style="position:absolute;inset:auto 0 10px;text-align:center;color:var(--gold);font-size:12px"></div></div>
-<div class="rs" style="margin-top:8px">拖动旋转 · 双击复位视角</div><button class="btn sec" id="ctrlOpen" style="margin-top:10px">🚗 打开车辆控制</button></section>
+<div id="catDriveLabel">小黑小白 · 驻车站车门旁</div><div id="carCats" data-drive="park"><svg viewBox="0 0 110 92" width="100%"><g transform="translate(28,8)"><ellipse cx="0" cy="52" rx="17" ry="20" fill="#1b1b1f"/><path d="M-14 66 Q0 74 14 66 L12 76 L-12 76Z" fill="#1b1b1f"/><path d="M16 68 Q30 64 27 50" stroke="#1b1b1f" stroke-width="6" fill="none" stroke-linecap="round"/><g class="head"><path d="M-13 -6 L-15 -22 L-3 -13Z" fill="#1b1b1f"/><path d="M13 -6 L15 -22 L3 -13Z" fill="#1b1b1f"/><circle cx="0" cy="0" r="16" fill="#1b1b1f"/><g class="pupils"><circle cx="-6" cy="-1" r="2.6" fill="#f3ead9"/><circle cx="6" cy="-1" r="2.6" fill="#f3ead9"/></g><path d="M-2 5 Q0 7 2 5" stroke="#f3ead9" fill="none" stroke-width="1.4"/></g></g><g transform="translate(80,8)"><ellipse cx="0" cy="52" rx="17" ry="20" fill="#f3ead9"/><path d="M-14 66 Q0 74 14 66 L12 76 L-12 76Z" fill="#f3ead9"/><path d="M16 68 Q30 64 27 50" stroke="#f3ead9" stroke-width="6" fill="none" stroke-linecap="round"/><g class="head"><path d="M-13 -6 L-15 -22 L-3 -13Z" fill="#f3ead9"/><path d="M13 -6 L15 -22 L3 -13Z" fill="#f3ead9"/><circle cx="0" cy="0" r="16" fill="#f3ead9"/><g class="pupils"><circle cx="-6" cy="-1" r="2.6" fill="#1b1b1f"/><circle cx="6" cy="-1" r="2.6" fill="#1b1b1f"/></g><path d="M-2 5 Q0 7 2 5" stroke="#1b1b1f" fill="none" stroke-width="1.4"/></g></g></svg></div></div>
+<div class="rs" style="margin-top:8px">拖动旋转 · 双击复位视角</div><button class="vbig" id="voiceOpen" style="margin-top:10px">🎙 说指令给语音助手</button></section>
 <section class="card" id="home"><div class="eyebrow">HOME</div><h2>核心开关</h2>
 <div id="switches"></div>
 <div class="row"><div><div class="rn">档位 / CAN</div><div class="rs" id="gear">—</div></div>
-<button class="btn sec" id="refresh" style="width:auto;padding:10px 16px" disabled>刷新</button></div>
-</section>
+<button class="btn sec" id="refresh" style="width:auto;padding:10px 16px" disabled>刷新</button></div><div class="row"><div><div class="rn">免打扰模式</div><div class="rs">H 为扭矩模式</div></div><div class="seg" id="nagModes"></div></div><div class="row"><input type="text" id="voiceText" placeholder="语音指令：去哪 / 做什么" style="flex:1"><button class="btn sec" id="voiceSend" style="width:auto">发给语音助手</button></div><div class="rs" id="voiceState"></div></section>
 
 <section class="card" id="ambient"><div class="eyebrow">AMBIENT</div><h2>氛围灯</h2>
 <div class="preview" id="preview"></div>
@@ -142,25 +142,9 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 <div class="row"><div><div class="rn">能量模拟</div></div><div class="seg" id="energySim"></div></div>
 </section>
 
-<section class="card" id="nag"><div class="eyebrow">NAG</div><h2>免打扰模式</h2>
-<div class="row"><div><div class="rn">模式 A / B / C / H</div><div class="rs">H 为扭矩模式</div></div>
-<div class="seg" id="nagModes"></div></div></section>
-
-<section class="card" id="wifi"><div class="eyebrow">WIFI</div><h2>热点</h2>
-<div class="row"><div><div class="rn">临时热点</div><div class="rs" id="wifiState">—</div></div>
-<button class="sw" id="wifiAp" disabled></button></div>
-<div class="row"><div><div class="rn">开机自动开热点</div><div class="rs">建议开，重启后能进后台</div></div>
-<button class="sw" id="wifiAuto" disabled></button></div>
-<div class="row"><div><div class="rn">重启热点</div><div class="rs">热点搜不到/连不上时点，强制重开（不看开关状态）</div></div>
-<button class="btn sec" id="wifiRestart" style="width:auto" disabled>重启热点</button></div></section>
 
 
-<section class="card pg" id="voice"><div class="eyebrow">VOICE</div><h2>语音助手</h2>
-<button class="vbig" id="voiceOpen">🎙 说指令给语音助手</button>
-<div class="rs" style="margin:10px 0">说清去哪、做什么，例如「导航去公司，路上买杯咖啡」。打开语音页直接说，上车直接出发。当前为聊天版，控车直下发未接。</div>
-<textarea id="voiceText" placeholder="也可以打字：去哪 / 做什么"></textarea>
-<button class="btn" id="voiceSend" style="margin-top:10px">发给语音助手</button>
-<div class="rs" id="voiceState" style="margin-top:8px"></div></section>
+
 
 <section class="card pg" id="data"><div class="eyebrow">DATA · 示例数据</div><h2>车辆数据</h2>
 <div class="warn">示例数据，待 Fleet 授权后接真数据。</div>
@@ -197,6 +181,7 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 <button class="ctrlBtn" data-k="charge">开始充电<small>示例状态</small></button>
 <button class="ctrlBtn" data-k="camp">露营模式<small>示例状态</small></button>
 <button class="ctrlBtn" data-k="dog">爱犬模式<small>示例状态</small></button></div>
+<div class="ctrlSec">待抓帧（抓帧验证后启用）</div><div class="row"><div><div class="rn">座椅记忆槽（待抓帧，只读）</div><div class="rs" id="seat">—</div></div></div><div class="row"><div><div class="rn">爆闪（待抓帧）</div><div class="rs">待抓帧 · 默认关</div></div><button class="sw" id="pend-strobe" disabled><i></i></button></div><div class="row"><div><div class="rn">后雾灯（待抓帧）</div><div class="rs">待抓帧 · 默认关</div></div><button class="sw" id="pend-rearfog" disabled><i></i></button></div><div class="row"><div><div class="rn">副驾座椅（待抓帧）</div><div class="rs">待抓帧 · 默认关</div></div><button class="sw" id="pend-seat" disabled><i></i></button></div><div class="row"><div><div class="rn">自动换挡（待抓帧）</div><div class="rs">待抓帧 · 默认关</div></div><button class="sw" id="pend-autoshift" disabled><i></i></button></div>
 <div id="ctrlState">Fleet 未授权 · 示例界面，未下发车辆</div></section>
 
 <section class="card" id="sys"><div class="eyebrow">SYSTEM</div><h2>连接与系统</h2>
@@ -206,8 +191,12 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 <button class="btn sec" id="forgetPin" style="width:auto">忘记 PIN</button></div>
 <div class="row"><div><div class="rn">当前板子</div><div class="rs" id="boardInfo">未连接</div></div></div>
 <div class="row"><div><div class="rn">固件</div><div class="rs" id="fw">—</div></div></div>
-<div class="row"><div><div class="rn">座椅记忆槽（待抓帧，只读）</div><div class="rs" id="seat">—</div></div></div><div class="row"><div><div class="rn">爆闪（待抓帧）</div><div class="rs">默认关 · 无注入，抓帧验证后才启用</div></div><button class="sw" id="pend-strobe" disabled><i></i></button></div><div class="row"><div><div class="rn">后雾灯（待抓帧）</div><div class="rs">默认关 · 无注入，抓帧验证后才启用</div></div><button class="sw" id="pend-rearfog" disabled><i></i></button></div><div class="row"><div><div class="rn">副驾座椅（待抓帧）</div><div class="rs">默认关 · 无注入，抓帧验证后才启用</div></div><button class="sw" id="pend-seat" disabled><i></i></button></div><div class="row"><div><div class="rn">自动换挡（待抓帧）</div><div class="rs">默认关 · 无注入，抓帧验证后才启用</div></div><button class="sw" id="pend-autoshift" disabled><i></i></button></div>
-<div class="row"><div><div class="rn">云端升级</div><div class="rs" id="otaState">打开页面/连上板子自动检查云端新版（自有云端，非 nr）</div></div>
+<div class="ctrlSec">热点</div><div class="row"><div><div class="rn">临时热点</div><div class="rs" id="wifiState">—</div></div>
+<button class="sw" id="wifiAp" disabled></button></div>
+<div class="row"><div><div class="rn">开机自动开热点</div><div class="rs">建议开，重启后能进后台</div></div>
+<button class="sw" id="wifiAuto" disabled></button></div>
+<div class="row"><div><div class="rn">重启热点</div><div class="rs">热点搜不到/连不上时点，强制重开（不看开关状态）</div></div>
+<button class="btn sec" id="wifiRestart" style="width:auto" disabled>重启热点</button></div><div class="row"><div><div class="rn">云端升级</div><div class="rs" id="otaState">打开页面/连上板子自动检查云端新版（自有云端，非 nr）</div></div>
 <button class="btn sec" id="otaCheck" style="width:auto">检查更新</button></div>
 <div id="otaRows"></div>
 <div class="row"><div style="flex:1"><div class="rn">P4 蓝牙更新</div><div class="rs" id="p4OtaState">连上 DIAOMAO-P4 自动检查云端新版，有新版弹窗一键更新（自动下载+蓝牙刷入，不用选文件）；也可手动选 OTA bin</div>
@@ -225,7 +214,7 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 <div class="row"><div><div class="rn">板子诊断日志</div><div class="rs" id="diagState">驻车/唤醒/热点/氛围灯/免重启事件，拉取后经手机网络上传</div></div>
 <button class="btn sec" id="diagPull" style="width:auto" disabled>拉取日志</button></div>
 <div id="log"></div></section>
-<nav><a href="#home" class="on"><b>主页</b></a><a href="#ctrl">车控</a><a href="#ambient">氛围灯</a><a href="#nag">NAG</a><a href="#wifi">热点</a><a href="#voice">语音</a><a href="#data">数据</a><a href="#sys">系统</a></nav>
+<nav><a href="#home" class="on"><b>主页</b></a><a href="#ctrl">车控</a><a href="#ambient">氛围灯</a><a href="#data">数据</a><a href="#sys">系统</a></nav>
 <script>
 const SVC='5432434e-0001-4000-8000-00805f9b34fb',CMD='5432434e-0003-4000-8000-00805f9b34fb',RSP='5432434e-0004-4000-8000-00805f9b34fb',OTA='5432434e-0005-4000-8000-00805f9b34fb';
 let otaManifestAll=null,otaBusyBoard='';
@@ -826,31 +815,13 @@ window.T2CanStudio.init(document.getElementById('studioCanvas'),{modelKey:'my_le
 }catch(e){var l=document.getElementById('studioLoading');if(l)l.textContent='车模加载失败';}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 document.getElementById('studioCanvas').addEventListener('dblclick',function(){window.T2CanStudio&&window.T2CanStudio.resetCamera&&window.T2CanStudio.resetCamera();});
-window.addEventListener('resize',function(){window.T2CanStudio&&window.T2CanStudio.resize&&window.T2CanStudio.resize();});})();</script><script>
-(function(){
-  var pages=['home','ctrl','ambient','nag','wifi','voice','data','sys'];
-  function show(id){
-    if(pages.indexOf(id)<0) id='home';
-    pages.forEach(function(x){var el=document.getElementById(x);if(el)el.classList.toggle('page-on',x===id);});
-    document.querySelectorAll('nav a').forEach(function(a){
-      a.classList.toggle('on',a.getAttribute('href')==='#'+id);
-    });
-    window.scrollTo(0,0);
-  }
-  document.querySelectorAll('nav a').forEach(function(a){
-    a.style.padding='6px 10px';a.style.cursor='pointer';
-    a.addEventListener('click',function(e){e.preventDefault();show(a.getAttribute('href').slice(1));});
-  });
-  var nav=document.querySelector('nav');if(nav)nav.style.zIndex='9999';
-  show((location.hash||'#home').slice(1));
-})();
-</script>
-
+window.addEventListener('resize',function(){window.T2CanStudio&&window.T2CanStudio.resize&&window.T2CanStudio.resize();});})();</script>
 <script>
 (function(){
-var pages={home:['carmodel','home'],ctrl:['ctrl'],ambient:['ambient'],nag:['nag'],wifi:['wifi'],voice:['voice'],data:['data'],sys:['sys','logsec']};
+var pages={home:['carmodel','home'],ctrl:['ctrl'],ambient:['ambient'],data:['data'],sys:['sys','logsec']};
 var topEls=[].slice.call(document.body.children).filter(function(e){return !e.matches('section,nav,script')});
 function show(id){
+ id={nag:'home',voice:'home',wifi:'sys'}[id]||id;
  if(!pages[id])id='home';
  Object.keys(pages).forEach(function(k){pages[k].forEach(function(sid){var e=document.getElementById(sid);if(e){e.classList.add('pg');e.classList.toggle('on',k===id);}})});
  topEls.forEach(function(e){e.style.display=(id==='home')?'':'none';});
