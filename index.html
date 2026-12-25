@@ -184,16 +184,19 @@ catch(e){log(v.label+'回读失败：'+e.message);}},500);}
 function p4Send(c,text){if(text.startsWith('set '))lastCmdAt=Date.now();
 c.sendChain=(c.sendChain||Promise.resolve()).catch(()=>{}).then(()=>c.cmd.writeValue(new TextEncoder().encode(text)));
 return c.sendChain;}
-function p4GetStats(c){if(c.statsPromise)return c.statsPromise;c.statsPromise=new Promise((res,rej)=>{c.statsWait={res,rej};setTimeout(()=>{if(c.statsWait){c.statsWait=null;c.statsPromise=null;rej(new Error('P4 状态超时'));}},5000);p4Send(c,'get').catch(e=>{c.statsWait=null;c.statsPromise=null;rej(e);});});return c.statsPromise;}
+function p4GetStats(c,retry){if(c.statsPromise)return c.statsPromise;c.statsPromise=new Promise((res,rej)=>{const w={res,rej};c.statsWait=w;
+w.timer=setTimeout(()=>{if(c.statsWait!==w)return;c.statsWait=null;c.statsPromise=null;c.buf='';
+if(!retry){p4GetStats(c,1).then(res,rej);}else rej(new Error('P4 状态超时'));},4000);
+p4Send(c,'get').catch(e=>{if(c.statsWait===w){clearTimeout(w.timer);c.statsWait=null;c.statsPromise=null;rej(e);}});});return c.statsPromise;}
 async function p4Rpc(o,c){
  if(o.op==='info'){const v=await c.info.readValue();return{data:JSON.parse(new TextDecoder().decode(v))};}
  if(o.op==='auth'){c.pin=o.pin||c.pin;return{data:{ok:1}};}
  if(o.op==='get'&&o.target==='diag'){
    const pin=c.pin||$('pin').value;if(!pin)throw new Error('先填 PIN');
    if(c.statsPromise)await c.statsPromise.catch(()=>{});
-   const data=await new Promise((res,rej)=>{c.statsWait={res,rej};
-     setTimeout(()=>{if(c.statsWait){c.statsWait=null;rej(new Error('日志超时'));}},8000);
-     p4Send(c,'diag pin='+pin).catch(rej);});
+   const data=await new Promise((res,rej)=>{const w={res,rej};c.statsWait=w;
+     w.timer=setTimeout(()=>{if(c.statsWait===w){c.statsWait=null;c.buf='';rej(new Error('日志超时'));}},8000);
+     p4Send(c,'diag pin='+pin).catch(e=>{if(c.statsWait===w){clearTimeout(w.timer);c.statsWait=null;rej(e);}});});
    return{data};}
  if(o.op==='get'){const st=await p4GetStats(c);c.stats=st;
    const t=o.target;
@@ -404,12 +407,14 @@ c.cmd=await svc.getCharacteristic(CMD);
 if(k==='p4'){c.info=await svc.getCharacteristic('5432434e-0002-4000-8000-00805f9b34fb');try{c.ota=await svc.getCharacteristic(OTA);}catch(_){c.ota=null;log('P4 旧固件无蓝牙更新特征，先用 WiFi 热点后台或 USB 装一次 fix4，之后就能蓝牙更新');}}
 else c.ota=await svc.getCharacteristic(OTA);
 const rsp=await svc.getCharacteristic(RSP);
-await rsp.startNotifications();let buf='';
-rsp.addEventListener('characteristicvaluechanged',e=>{buf+=new TextDecoder().decode(e.target.value);
-if(k==='p4'){let i0=buf.indexOf('{');if(i0>0)buf=buf.slice(i0);let depth=0,inStr=false,esc=false,end=-1;for(let i=0;i<buf.length;i++){const ch=buf[i];if(inStr){if(esc)esc=false;else if(ch==='\\')esc=true;else if(ch==='"')inStr=false;}else if(ch==='"')inStr=true;else if(ch==='{')depth++;else if(ch==='}'){depth--;if(depth===0){end=i;break;}}}if(end>=0){const txt=buf.slice(0,end+1);buf=buf.slice(end+1);try{const m=JSON.parse(txt);if(m.ota&&c.otaWait){const w=c.otaWait;c.otaWait=null;w(m);}else if(c.statsWait){const w=c.statsWait;c.statsWait=null;c.statsPromise=null;w.res(m);}}catch(_){}}else if(buf.length>16384)buf='';return;}
+await rsp.startNotifications();c.buf='';let lastChunkAt=0;
+rsp.addEventListener('characteristicvaluechanged',e=>{const now=Date.now();if(c.buf&&now-lastChunkAt>1500)c.buf='';lastChunkAt=now;let buf=c.buf+new TextDecoder().decode(e.target.value);
+if(k==='p4'){/* 帧同步: 丢包残缺 JSON 后, 下一包完整 JSON 起始处切掉残片, 防误报超时/固件太旧 */
+for(const marker of['{"fw":','{"entries":','{"ota":']){const li=buf.lastIndexOf(marker);if(li>0)buf=buf.slice(li);}
+let i0=buf.indexOf('{');if(i0>0)buf=buf.slice(i0);let depth=0,inStr=false,esc=false,end=-1;for(let i=0;i<buf.length;i++){const ch=buf[i];if(inStr){if(esc)esc=false;else if(ch==='\\')esc=true;else if(ch==='"')inStr=false;}else if(ch==='"')inStr=true;else if(ch==='{')depth++;else if(ch==='}'){depth--;if(depth===0){end=i;break;}}}if(end>=0){const txt=buf.slice(0,end+1);buf=buf.slice(end+1);try{const m=JSON.parse(txt);if(m.ota&&c.otaWait){const w=c.otaWait;c.otaWait=null;w(m);}else if(c.statsWait){const w=c.statsWait;c.statsWait=null;c.statsPromise=null;clearTimeout(w.timer);w.res(m);}}catch(_){}}else if(buf.length>16384)buf='';c.buf=buf;return;}
 let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(!line.trim())continue;
 try{const m=JSON.parse(line),pp=c.pending.get(m.id);if(pp){c.pending.delete(m.id);
-m.ok?pp.res(m):pp.rej(Object.assign(new Error(m.error||'error'),{data:m.data}));}}catch(_){}}});
+m.ok?pp.res(m):pp.rej(Object.assign(new Error(m.error||'error'),{data:m.data}));}}catch(_){}}c.buf=buf;});
 paintBoard();if(k===active){$('auth').disabled=$('refresh').disabled=$('reboot').disabled=$('setPin').disabled=false;paint();}
 const info=await rpc({op:'info'},k);c.fw=info.data.fw||'';
 const ib=detectBoard('',info.data.board);

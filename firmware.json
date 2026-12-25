@@ -17,11 +17,11 @@
       "released": null
     },
     "p4": {
-      "version": "p4-final-fix5-20261225",
-      "file": "p4-fix5-OTA.bin",
-      "size": 1003296,
-      "sha256": "506fc78f1ca37127f1995cb0eb8a2fb5940ab1d1af2b3218f6c44586d31fd384",
-      "notes": "氛围灯整页接通、总开关与自动连接独立、全按键审计、NOA/免打扰、蓝牙更新。S3 需 fix5 merged。",
+      "version": "p4-final-fix6-20261225",
+      "file": "p4-fix6-OTA.bin",
+      "size": 1003344,
+      "sha256": "15e7889a30f3df6f2a43cdcf9b64b1fe03754ca33e33dedeb3f3364c6dcf6086",
+      "notes": "fix 状态回读误报超时：notify 分片重试、页面回读定时器误杀修复。含 fix5 全部。",
       "released": "2026-12-25"
     }
   }
