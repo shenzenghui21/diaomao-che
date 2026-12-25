@@ -9,19 +9,19 @@
       "version": "unlim36"
     },
     "s3": {
-      "version": "未发布",
-      "file": null,
-      "size": 0,
-      "sha256": null,
-      "notes": "新板固件未发布，发布后只推 DIAOMAO-S3",
-      "released": null
+      "version": "s3-final-fix6-20261225",
+      "file": "s3-fix6-OTA.bin",
+      "size": 642800,
+      "sha256": "f82cd09e8aba8ac8623604439355b7fe80df8b2b91e7f8af47245f32ad50becf",
+      "notes": "fix6:串口 OTA 接收,经 P4 蓝牙转发更新不用拆。旧固件先 USB 刷 merged 一次。",
+      "released": "2026-12-25"
     },
     "p4": {
-      "version": "p4-final-fix6-20261225",
-      "file": "p4-fix6-OTA.bin",
-      "size": 1003344,
-      "sha256": "15e7889a30f3df6f2a43cdcf9b64b1fe03754ca33e33dedeb3f3364c6dcf6086",
-      "notes": "fix 状态回读误报超时：notify 分片重试、页面回读定时器误杀修复。含 fix5 全部。",
+      "version": "p4-final-fix7-20261225",
+      "file": "p4-fix7-OTA.bin",
+      "size": 1006384,
+      "sha256": "f4716ff587b7fbb93c2b70d06bce24880c7655f129c822fee6235eda9c1242cc",
+      "notes": "fix7:S3 蓝牙更新经 P4 串口转发(不用拆 S3);NAG 模式回读误报修复。含 fix6 全部。",
       "released": "2026-12-25"
     }
   }
