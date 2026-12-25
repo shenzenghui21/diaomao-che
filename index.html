@@ -506,4 +506,23 @@ window.T2CanStudio.init(document.getElementById('studioCanvas'),{modelKey:'my_le
 }catch(e){var l=document.getElementById('studioLoading');if(l)l.textContent='车模加载失败';}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 document.getElementById('studioCanvas').addEventListener('dblclick',function(){window.T2CanStudio&&window.T2CanStudio.resetCamera&&window.T2CanStudio.resetCamera();});
-window.addEventListener('resize',function(){window.T2CanStudio&&window.T2CanStudio.resize&&window.T2CanStudio.resize();});})();</script></body></html>
+window.addEventListener('resize',function(){window.T2CanStudio&&window.T2CanStudio.resize&&window.T2CanStudio.resize();});})();</script><script>
+(function(){
+  var pages=['home','ambient','nag','wifi','sys'];
+  function show(id){
+    if(pages.indexOf(id)<0) id='home';
+    pages.forEach(function(x){var el=document.getElementById(x);if(el)el.classList.toggle('page-on',x===id);});
+    document.querySelectorAll('nav a').forEach(function(a){
+      a.classList.toggle('on',a.getAttribute('href')==='#'+id);
+    });
+    window.scrollTo(0,0);
+  }
+  document.querySelectorAll('nav a').forEach(function(a){
+    a.style.padding='6px 10px';a.style.cursor='pointer';
+    a.addEventListener('click',function(e){e.preventDefault();show(a.getAttribute('href').slice(1));});
+  });
+  var nav=document.querySelector('nav');if(nav)nav.style.zIndex='9999';
+  show((location.hash||'#home').slice(1));
+})();
+</script>
+</body></html>
