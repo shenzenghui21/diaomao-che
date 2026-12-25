@@ -9,19 +9,19 @@
       "version": "unlim36"
     },
     "s3": {
-      "version": "s3-final-fix6-20261225",
-      "file": "s3-fix6-OTA.bin",
-      "size": 642800,
-      "sha256": "f82cd09e8aba8ac8623604439355b7fe80df8b2b91e7f8af47245f32ad50becf",
-      "notes": "fix6:串口 OTA 接收,经 P4 蓝牙转发更新不用拆。旧固件先 USB 刷 merged 一次。",
+      "version": "s3-final-fix7-20261225",
+      "file": "s3-fix7-OTA.bin",
+      "size": 643568,
+      "sha256": "1856188e9ccadee2eb340ae12fe90f859f69f160587f4a87643d62d49a6c3b09",
+      "notes": "fix7:纯色帧重发+2s重申防卡彩虹/盲区同侧才红闪/AP只D挡/五状态颜色/RGB顺序。经P4蓝牙转发更新。",
       "released": "2026-12-25"
     },
     "p4": {
-      "version": "p4-final-fix9-20261225",
-      "file": "p4-fix9-OTA.bin",
-      "size": 1006624,
-      "sha256": "5e73d8a42124e268dc532dcab70a903721dc3cfeeec6521c341709f75add372b",
-      "notes": "fix9:氛围灯自动连接开关来回跳修复(页面双板回填守卫+P4不再采纳S3旧auto回报覆盖)。含fix8全部。",
+      "version": "p4-final-fix10-20261225",
+      "file": "p4-fix10-OTA.bin",
+      "size": 1008800,
+      "sha256": "4f46ccd34d53e96d4e6e3c3dacbd8cdbe537f3832a98c2b7a7aba5fcd51cc3c4",
+      "notes": "fix10:转向锁存防红跳白/警报只跟FCW/五状态颜色后台自选/RGB顺序校准/能量模拟持久化。含fix9全部。",
       "released": "2026-12-25"
     }
   }

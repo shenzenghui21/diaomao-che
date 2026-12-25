@@ -131,8 +131,17 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 <button class="sw" id="ambMaster" disabled><i></i></button></div>
 <div class="row"><div><div class="rn">氛围灯自动连接</div><div class="rs" id="ambAutoState">首次默认关，手动开后保存，重启保持；车睡自动停</div></div>
 <button class="sw" id="ambAuto" disabled><i></i></button></div>
-<div class="row"><div><div class="rn">颜色</div><div class="rs">整条单色 · 默认橙</div></div>
-<div class="swatches" id="swatches"></div></div>
+<div class="rs" style="margin:6px 0 2px">五状态颜色自己选（默认/转向/盲区/刹车/AP）</div>
+<div id="stateColors"></div>
+<div class="rs" style="margin:8px 0 2px">调色盘（先选状态，再挑颜色）</div>
+<div class="seg" id="palTarget"></div>
+<div id="palette" style="display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:8px 0"></div>
+<div class="row" style="padding:4px 0"><div class="rn" style="min-width:20px">R</div><input type="range" id="palR" min="0" max="255" value="255"><span class="val" id="palRv">255</span></div>
+<div class="row" style="padding:4px 0"><div class="rn" style="min-width:20px">G</div><input type="range" id="palG" min="0" max="255" value="55"><span class="val" id="palGv">55</span></div>
+<div class="row" style="padding:4px 0"><div class="rn" style="min-width:20px">B</div><input type="range" id="palB" min="0" max="255" value="0"><span class="val" id="palBv">0</span></div>
+<div class="row" style="padding:4px 0"><div id="palPreview" style="flex:1;height:26px;border-radius:8px;background:#ff3700"></div><span class="val" id="palHex">#ff3700</span></div>
+<div class="row"><div><div class="rn">RGB 顺序</div><div class="rs">橙色显示不对就换顺序试</div></div>
+<div class="seg" id="rgbOrder"></div></div>
 <div class="row"><div><div class="rn">亮度</div></div>
 <input type="range" id="bright" min="0" max="100" value="71"><span class="val" id="brightVal">71%</span></div>
 <div class="row"><div><div class="rn">模式</div></div><div class="seg" id="modes"></div></div>
@@ -319,7 +328,9 @@ async function p4Rpc(o,c){
     navs=['none','nav-left','nav-right','nav-roundabout','nav-arrive'],ens=['none','regen','accel'];
     return{data:{color:a.color,brightness:a.brightness,mode:modes[a.mode]||'solid',
     turnFlash:!!a.turnFlash,blindFlash:!!a.blindFlash,apRainbow:!!a.apRainbow,
-    driveMode:drives[a.driveMode]||'standard',navSim:navs[a.navSim]||'none',energySim:ens[a.energySim]||'none'}};}
+    driveMode:drives[a.driveMode]||'standard',navSim:navs[a.navSim]||'none',energySim:ens[a.energySim]||'none',
+    turnColor:a.turnColor,blindColor:a.blindColor,brakeColor:a.brakeColor,apColor:a.apColor,
+    apRainbowMode:a.apRainbowMode,order:a.order}};}
    if(t==='nag')return{data:{enabled:!!st.nag_on,mode:st.nag_mode??7}};
    if(t==='dms')return{data:{enabled:false}};
    if(t==='seat')return{data:{slots:[]}};
@@ -339,6 +350,11 @@ async function p4Rpc(o,c){
      if(o.driveMode!==undefined)cmd+=' drive='+drives[o.driveMode];
      if(o.navSim!==undefined)cmd+=' nav='+navs[o.navSim];
      if(o.energySim!==undefined)cmd+=' energy='+ens[o.energySim];
+     const ck={turn:'c1',blind:'c2',brake:'c3',ap:'c4'};
+     if(o.stateColor&&ck[o.stateColor[0]]){const k=ck[o.stateColor[0]],v=o.stateColor[1];
+       cmd+=' '+k+'r='+v[0]+' '+k+'g='+v[1]+' '+k+'b='+v[2];}
+     if(o.apRainbowMode!==undefined)cmd+=' apmode='+(o.apRainbowMode?1:0);
+     if(o.order!==undefined)cmd+=' order='+o.order;
      await p4Send(c,cmd+' pin='+pin0);
      const F={},A=st=>st.ambcfg,exp=Date.now()+7000;
      if(o.color)F.ambColor={ok:st=>!!A(st)&&A(st).color.join()===o.color.join(),desc:st=>'颜色回读 '+(A(st)?A(st).color:'无(固件太旧)')};
@@ -349,7 +365,12 @@ async function p4Rpc(o,c){
      if(o.apRainbow!==undefined)F.ambAp={ok:st=>!!A(st)&&!!A(st).apRainbow===!!o.apRainbow,desc:st=>'apRainbow 回读 '+(A(st)?A(st).apRainbow:'无')};
      if(o.driveMode!==undefined)F.ambDrive={ok:st=>!!A(st)&&A(st).driveMode===drives[o.driveMode],desc:st=>'driveMode 回读 '+(A(st)?A(st).driveMode:'无')};
      if(o.navSim!==undefined)F.ambNav={expires:exp,ok:st=>!!A(st)&&A(st).navSim===navs[o.navSim],desc:st=>'navSim 回读 '+(A(st)?A(st).navSim:'无')};
-     if(o.energySim!==undefined)F.ambEnergy={expires:exp,ok:st=>!!A(st)&&A(st).energySim===ens[o.energySim],desc:st=>'energySim 回读 '+(A(st)?A(st).energySim:'无')};
+     if(o.energySim!==undefined)F.ambEnergy={ok:st=>!!A(st)&&A(st).energySim===ens[o.energySim],desc:st=>'energySim 回读 '+(A(st)?A(st).energySim:'无')};
+     if(o.stateColor){const f={turn:'turnColor',blind:'blindColor',brake:'brakeColor',ap:'apColor'}[o.stateColor[0]];
+       F.ambStateColor={ok:st=>!!A(st)&&A(st)[f]&&A(st)[f].join()===o.stateColor[1].join(),
+       desc:st=>f+' 回读 '+(A(st)&&A(st)[f]?A(st)[f]:'无(固件太旧，先更新P4 fix10)')};}
+     if(o.apRainbowMode!==undefined)F.ambApMode={ok:st=>!!A(st)&&!!A(st).apRainbowMode===!!o.apRainbowMode,desc:st=>'AP模式回读 '+(A(st)?A(st).apRainbowMode:'无')};
+     if(o.order!==undefined)F.ambOrder={ok:st=>!!A(st)&&A(st).order===o.order,desc:st=>'RGB顺序回读 '+(A(st)?A(st).order:'无')};
      bgVerify(c,F,'氛围灯设置');
      return{data:{ok:1}};}
    if(o.target==='reboot'){await p4Send(c,'reboot pin='+pin0);return{data:{ok:1}};}
@@ -414,7 +435,7 @@ document.querySelectorAll('#nagModes button').forEach(b=>{b.classList.toggle('on
 document.querySelectorAll('#ambToggles .sw').forEach(b=>b.disabled=!C().cmd);
 document.querySelectorAll('.seg button').forEach(b=>{if(b.closest('#nagModes')||b.closest('#boardTabs'))return;b.disabled=!C().cmd;});
 document.querySelectorAll('#drive button,#navSim button,#energySim button,#modes button').forEach(b=>b.disabled=!C().cmd);
-$('preview').style.background=S.ambColor||'#ff3700';
+$('preview').style.background=S.ambColor||'#ff3700';if(window.paintStateColors)paintStateColors(null);
 $('preview').style.opacity=.25+.75*(S.bright??71)/100;updateCats();}
 async function refresh(k){k=k||active;const c=C(k),SS=c.S;if(c.refreshing)return c.refreshing;c.refreshing=(async()=>{try{return await refreshInner(k,c,SS);}finally{c.refreshing=null;}})();return c.refreshing;}
 async function refreshInner(k,c,SS){const refreshStartCmd=lastCmdAt;
@@ -448,7 +469,8 @@ if(k===active)document.querySelectorAll('#modes button').forEach(b=>b.classList.
 if(k===active)document.querySelectorAll('#drive button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.driveMode));
 if(k===active)for(const[kk]of ambToggles)$('at-'+kk).classList.toggle('on',!!cfg[kk]);
 if(k===active)document.querySelectorAll('#navSim button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.navSim));
-if(k===active)document.querySelectorAll('#energySim button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.energySim));}
+if(k===active)document.querySelectorAll('#energySim button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.energySim));
+if(k===active&&window.paintStateColors)paintStateColors(cfg);}
 if(k===active)paint();
 log(boardLabel(k)+' 状态已刷新'+(failed.length?'（'+failed.join('/')+' 超时，其余已更新）':''));}
 /* 氛围灯详细 */
@@ -468,13 +490,81 @@ set('ambient',{enabled:nv}).then(()=>{log('氛围灯总开关 -> '+(nv?'开':'�
 .catch(e=>{S.ambient=!nv;paint();log('失败：'+e.message);alert('氛围灯总开关失败：'+e.message);scheduleRefresh(300);});};
 const colors=['#ff3700','#ff0000','#ff40a0','#00c853','#2979ff','#aa00ff','#00e5ff','#ffffff'];
 const rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
-for(const c of colors){const b=document.createElement('button');b.className='swatch';b.style.background=c;
-b.onclick=async()=>{S.ambColor=c;paint();try{await set('ambient_cfg',{color:rgb(c)});log('颜色 '+c);scheduleRefresh(800);}catch(e){log('失败：'+e.message);alert('颜色失败：'+e.message);}};
-$('swatches').appendChild(b);}
-const pick=document.createElement('input');pick.type='color';pick.value='#ff3700';
-pick.oninput=()=>{S.ambColor=pick.value;paint();};
-pick.onchange=async()=>{try{await set('ambient_cfg',{color:rgb(pick.value)});log('颜色');scheduleRefresh(800);}catch(e){log('失败：'+e.message);alert('颜色失败：'+e.message);}};
-$('swatches').appendChild(pick);
+const hexOf=a=>a?'#'+a.map(v=>v.toString(16).padStart(2,'0')).join(''):null;
+const stateRows=[['default','默认','color'],['turn','转向','turnColor'],['blind','盲区','blindColor'],['brake','刹车','brakeColor'],['ap','AP','apColor']];
+S.stateColors={default:'#ff3700',turn:'#ff3700',blind:'#ff0000',brake:'#ff3700',ap:'#00e5ff'};
+async function setStateColor(which,hex){
+  if(C().proto!=='text'&&which!=='default'){alert('五状态颜色需连 DIAOMAO-P4（T2 不支持）');return;}
+  S.stateColors[which]=hex;paintStateColors(null);
+  try{
+    if(which==='default'){S.ambColor=hex;paint();await set('ambient_cfg',{color:rgb(hex)});}
+    else await set('ambient_cfg',{stateColor:[which,rgb(hex)]});
+    log(which+' 颜色 '+hex);scheduleRefresh(800);
+  }catch(e){log('失败：'+e.message);alert('颜色失败：'+e.message);}
+}
+for(const[which,label]of stateRows){
+  const d=document.createElement('div');d.className='row';d.style.padding='6px 0';
+  d.innerHTML=`<div class="rn" style="min-width:44px">${label}</div>`;
+  const box=document.createElement('div');box.className='swatches';box.style.gap='6px';
+  for(const c of colors){const b=document.createElement('button');b.className='swatch';
+    b.style.cssText='width:26px;height:26px;background:'+c;b.dataset.w=which;b.dataset.c=c;
+    b.onclick=()=>setStateColor(which,c);box.appendChild(b);}
+  const pick=document.createElement('input');pick.type='color';pick.value='#ff3700';
+  pick.style.cssText='width:34px;height:26px;padding:0;border:0;background:none';
+  pick.dataset.pick=which;
+  pick.onchange=()=>setStateColor(which,pick.value);box.appendChild(pick);
+  if(which==='ap'){const rb=document.createElement('button');rb.className='btn sec';rb.id='apRainbowBtn';
+    rb.style.cssText='width:auto;padding:5px 10px;font-size:12px';rb.textContent='彩虹';
+    rb.onclick=async()=>{const nv=!(S.apRainbowMode!==false);S.apRainbowMode=nv;paintStateColors(null);
+      try{await set('ambient_cfg',{apRainbowMode:nv});log('AP '+(nv?'彩虹':'纯色'));scheduleRefresh(800);}
+      catch(e){alert('AP模式失败：'+e.message);}};
+    box.appendChild(rb);}
+  d.appendChild(box);$('stateColors').appendChild(d);
+}
+window.paintStateColors=function(cfg){
+  if(cfg){for(const[which,,field]of stateRows){const h=hexOf(cfg[field]);if(h)S.stateColors[which]=h;}
+    if(cfg.apRainbowMode!==undefined)S.apRainbowMode=!!cfg.apRainbowMode;
+    if(cfg.order!==undefined)S.rgbOrder=cfg.order;}
+  document.querySelectorAll('#stateColors .swatch').forEach(b=>{
+    b.classList.toggle('on',S.stateColors[b.dataset.w]===b.dataset.c);
+    b.disabled=!C().cmd;});
+  document.querySelectorAll('#stateColors input[type=color]').forEach(p=>{
+    p.value=S.stateColors[p.dataset.pick]||'#ff3700';p.disabled=!C().cmd;});
+  const rb=$('apRainbowBtn');if(rb){rb.classList.toggle('on',S.apRainbowMode!==false);
+    rb.style.outline=S.apRainbowMode!==false?'2px solid var(--gold)':'none';rb.disabled=!C().cmd;}
+  document.querySelectorAll('#rgbOrder button').forEach(b=>{
+    b.classList.toggle('on',+b.dataset.m===(S.rgbOrder||0));b.disabled=!C().cmd;});
+};
+seg('rgbOrder',[[0,'RGB'],[1,'GRB'],[2,'BGR'],[3,'RBG'],[4,'GBR'],[5,'BRG']],
+async v=>{S.rgbOrder=v;paintStateColors(null);
+  try{await set('ambient_cfg',{order:v});log('RGB顺序 '+v);scheduleRefresh(800);}
+  catch(e){alert('RGB顺序失败：'+e.message);}});
+/* 调色盘:目标状态 + 24色板 + RGB滑杆,松手/点色即下发保存 */
+S.palTarget='default';
+seg('palTarget',stateRows.map(([w,l])=>[w,l]),async v=>{S.palTarget=v;syncPalette();});
+const palColors=['#ff0000','#ff3700','#ff6d00','#ff9100','#ffb300','#ffd600','#c6ff00','#64dd17',
+'#00c853','#00bfa5','#00b8d4','#00e5ff','#2979ff','#304ffe','#651fff','#aa00ff',
+'#d500f9','#f50057','#ff40a0','#ff80ab','#ffffff','#bdbdbd','#616161','#000000'];
+for(const c of palColors){const b=document.createElement('button');
+  b.style.cssText='height:30px;border-radius:8px;border:2px solid rgba(255,255,255,.2);cursor:pointer;background:'+c;
+  b.onclick=()=>{syncPalette(c);setStateColor(S.palTarget,c);};
+  $('palette').appendChild(b);}
+let palTimer=null;
+function syncPalette(hex){
+  const cur=hex||S.stateColors[S.palTarget]||'#ff3700';
+  const[r,g,bb]=rgb(cur);
+  $('palR').value=r;$('palG').value=g;$('palB').value=bb;
+  $('palRv').textContent=r;$('palGv').textContent=g;$('palBv').textContent=bb;
+  $('palPreview').style.background=cur;$('palHex').textContent=cur;
+  document.querySelectorAll('#palTarget button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.palTarget));
+}
+for(const id of['palR','palG','palB']){$(id).oninput=()=>{
+  const hex='#'+['palR','palG','palB'].map(i=>(+$(''+i).value).toString(16).padStart(2,'0')).join('');
+  $('palRv').textContent=$('palR').value;$('palGv').textContent=$('palG').value;$('palBv').textContent=$('palB').value;
+  $('palPreview').style.background=hex;$('palHex').textContent=hex;
+  clearTimeout(palTimer);palTimer=setTimeout(()=>setStateColor(S.palTarget,hex),400);
+};}
+syncPalette();
 let bt;$('bright').oninput=e=>{window._brightAt=Date.now();S.bright=+e.target.value;$('brightVal').textContent=S.bright+'%';paint();
 clearTimeout(bt);bt=setTimeout(()=>set('ambient_cfg',{brightness:S.bright}).then(()=>{log('亮度 '+S.bright+'%');scheduleRefresh(800);}).catch(e=>{log('失败：'+e.message);alert('亮度失败：'+e.message);}),250);};
 function seg(el,list,fn){for(const[v,label]of list){const b=document.createElement('button');
