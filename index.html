@@ -65,8 +65,8 @@ nav a.on{color:var(--gold)}
 body{padding-bottom:96px}
 .pg{display:none}.pg.on{display:block}
 .catwrap{width:52%!important}#carmodel{display:none!important}#carmodel.on{display:block!important}
-nav{width:min(460px,calc(100% - 16px));padding:10px 2px;font-size:12px}
-nav a{padding:4px 2px}
+nav{width:min(460px,calc(100% - 12px));padding:10px 2px;font-size:12px}
+nav a{padding:4px 1px;white-space:nowrap}
 .vbig{width:100%;padding:22px;border-radius:18px;border:0;background:var(--gold);color:#141310;font-size:19px;font-weight:800;cursor:pointer}
 textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--line);background:#101014;color:var(--cream);padding:12px;font-size:15px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -82,11 +82,11 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 .ctrlHead{display:flex;justify-content:space-between;align-items:center}
 #ctrlClose{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#1d1d22;color:var(--cream);font-size:17px;cursor:pointer}
 .ctrlGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:8px 0 4px}
-.ctrlBtn{padding:13px 4px;border-radius:15px;border:1px solid var(--line);background:#1b1b20;color:var(--cream);font-size:14px;cursor:pointer;line-height:1.35}
+.ctrlBtn{padding:10px 4px;border-radius:15px;border:1px solid var(--line);background:#1b1b20;color:var(--cream);font-size:14px;cursor:pointer;line-height:1.35}
 .ctrlBtn small{display:block;letter-spacing:0;color:var(--mut);font-size:11px;margin-top:2px}
 .ctrlBtn.on{background:var(--gold);color:#141310;font-weight:700}
 .ctrlBtn.on small{color:#5a4d33}
-.ctrlSec{color:var(--gold);font-size:12px;letter-spacing:.14em;margin:14px 0 2px}
+.ctrlSec{color:var(--gold);font-size:12px;letter-spacing:.14em;margin:10px 0 2px}
 .tempRow{display:flex;align-items:center;justify-content:space-between;background:#1b1b20;border:1px solid var(--line);border-radius:15px;padding:10px 14px;margin-top:8px}
 .tempRow b{font-size:26px;color:var(--gold)}
 .tempBtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#24242a;color:var(--cream);font-size:22px;cursor:pointer}
@@ -99,7 +99,7 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 #carCats[data-drive="park"] .pupils{transform:translate(0,1px)}
 #carCats[data-drive="drive"] .head{transform:translateX(-7px) scaleX(.62) rotate(-3deg)}
 #carCats[data-drive="drive"] .pupils{transform:translateX(-4px)}
-#carCats[data-drive="drive"]{animation:catbob 1.6s ease-in-out infinite;left:57%!important;top:40%!important;width:60px!important}#carCats svg{display:block}
+#carCats[data-drive="drive"]{animation:catbob 1.6s ease-in-out infinite}#carCats svg{display:block}
 @keyframes catbob{0%,100%{margin-top:0}50%{margin-top:-2px}}
 #catDriveLabel{position:absolute;left:10px;top:8px;z-index:3;color:var(--gold);font-size:11px;background:rgba(11,11,13,.55);padding:3px 8px;border-radius:999px;pointer-events:none}
 </style></head><body>
@@ -116,9 +116,9 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 
 <section class="card" id="carmodel"><div class="eyebrow">MODEL Y</div><h2>我的车</h2>
 <div id="carStage" style="position:relative;height:220px;cursor:pointer;border-radius:14px;overflow:hidden;background:#0b0b0d;border:1px solid var(--line)">
-<img id="carReal" src="car-hero.webp" alt="我的车" style="width:100%;height:100%;object-fit:cover;display:block">
+<canvas id="studioCanvas" style="width:100%;height:100%;display:block;touch-action:none"></canvas><div id="studioLoading" style="position:absolute;inset:auto 0 10px;text-align:center;color:var(--gold);font-size:12px;pointer-events:none">车模加载中…</div>
 <div id="catDriveLabel">小黑小白 · 驻车站车门旁</div><div id="carCats" data-drive="park"><svg viewBox="0 0 110 92" width="100%"><g transform="translate(28,8)"><ellipse cx="0" cy="52" rx="17" ry="20" fill="#1b1b1f"/><path d="M-14 66 Q0 74 14 66 L12 76 L-12 76Z" fill="#1b1b1f"/><path d="M16 68 Q30 64 27 50" stroke="#1b1b1f" stroke-width="6" fill="none" stroke-linecap="round"/><g class="head"><path d="M-13 -6 L-15 -22 L-3 -13Z" fill="#1b1b1f"/><path d="M13 -6 L15 -22 L3 -13Z" fill="#1b1b1f"/><circle cx="0" cy="0" r="16" fill="#1b1b1f"/><g class="pupils"><circle cx="-6" cy="-1" r="2.6" fill="#f3ead9"/><circle cx="6" cy="-1" r="2.6" fill="#f3ead9"/></g><path d="M-2 5 Q0 7 2 5" stroke="#f3ead9" fill="none" stroke-width="1.4"/></g></g><g transform="translate(80,8)"><ellipse cx="0" cy="52" rx="17" ry="20" fill="#f3ead9"/><path d="M-14 66 Q0 74 14 66 L12 76 L-12 76Z" fill="#f3ead9"/><path d="M16 68 Q30 64 27 50" stroke="#f3ead9" stroke-width="6" fill="none" stroke-linecap="round"/><g class="head"><path d="M-13 -6 L-15 -22 L-3 -13Z" fill="#f3ead9"/><path d="M13 -6 L15 -22 L3 -13Z" fill="#f3ead9"/><circle cx="0" cy="0" r="16" fill="#f3ead9"/><g class="pupils"><circle cx="-6" cy="-1" r="2.6" fill="#1b1b1f"/><circle cx="6" cy="-1" r="2.6" fill="#1b1b1f"/></g><path d="M-2 5 Q0 7 2 5" stroke="#1b1b1f" fill="none" stroke-width="1.4"/></g></g></svg></div><div id="studioLoading" style="position:absolute;inset:auto 0 10px;text-align:center;color:var(--gold);font-size:12px"></div></div>
-<div class="rs" style="margin-top:8px">点车图打开控制（门/空调等）</div><button class="btn sec" id="ctrlOpen" style="margin-top:10px">🚗 打开车辆控制</button></section>
+<div class="rs" style="margin-top:8px">拖动旋转 · 双击复位视角</div><button class="btn sec" id="ctrlOpen" style="margin-top:10px">🚗 打开车辆控制</button></section>
 <section class="card" id="home"><div class="eyebrow">HOME</div><h2>核心开关</h2>
 <div id="switches"></div>
 <div class="row"><div><div class="rn">档位 / CAN</div><div class="rs" id="gear">—</div></div>
@@ -176,6 +176,29 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 <div class="row"><div><div class="rn">行程记录</div><div class="rs">授权后按段显示出发/到达/能耗</div></div></div>
 <div class="row"><div><div class="rn">充电记录</div><div class="rs">授权后显示时间/电量/费用</div></div></div>
 </section>
+<section class="card pg" id="ctrl"><div class="eyebrow">CONTROL · 示例</div><h2>车辆控制</h2>
+<div class="warn" style="margin:6px 0;padding:9px 12px">Fleet 未授权：示例界面，点按只模拟状态，不下发车辆。授权后接真控制。</div>
+<div class="ctrlSec">车门</div><div class="ctrlGrid">
+<button class="ctrlBtn" data-k="lock">🔒 锁车<small>示例状态</small></button>
+<button class="ctrlBtn" data-k="unlock">🔓 解锁<small>示例状态</small></button>
+<button class="ctrlBtn" data-k="frunk">前备箱<small>开启 · 示例</small></button>
+<button class="ctrlBtn" data-k="trunk">后备箱<small>开启 · 示例</small></button>
+<button class="ctrlBtn" data-k="chargeport">充电口<small>开启 · 示例</small></button>
+<button class="ctrlBtn" data-k="windows">车窗通风<small>示例状态</small></button></div>
+<div class="ctrlSec">空调</div><div class="ctrlGrid">
+<button class="ctrlBtn" data-k="ac">❄️ 空调<small>示例状态</small></button>
+<button class="ctrlBtn" data-k="defrost">除霜<small>示例状态</small></button>
+<button class="ctrlBtn" data-k="seatheat">座椅加热<small>示例状态</small></button></div>
+<div class="tempRow"><button class="tempBtn" id="tempDown">−</button><div style="text-align:center"><b id="tempVal">22.0°</b><div class="rs">目标温度 · 示例</div></div><button class="tempBtn" id="tempUp">+</button></div>
+<div class="ctrlSec">基础</div><div class="ctrlGrid">
+<button class="ctrlBtn" data-k="sentry">🛡 哨兵<small>示例状态</small></button>
+<button class="ctrlBtn" data-k="flash">闪灯<small>示例</small></button>
+<button class="ctrlBtn" data-k="horn">鸣笛<small>示例</small></button>
+<button class="ctrlBtn" data-k="charge">开始充电<small>示例状态</small></button>
+<button class="ctrlBtn" data-k="camp">露营模式<small>示例状态</small></button>
+<button class="ctrlBtn" data-k="dog">爱犬模式<small>示例状态</small></button></div>
+<div id="ctrlState">Fleet 未授权 · 示例界面，未下发车辆</div></section>
+
 <section class="card" id="sys"><div class="eyebrow">SYSTEM</div><h2>连接与系统</h2>
 <div class="row"><input type="password" id="pin" inputmode="numeric" placeholder="PIN（认证成功后本机记住）" autocomplete="off">
 <button class="btn sec" id="auth" style="width:auto" disabled>PIN 认证</button></div>
@@ -202,7 +225,7 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 <div class="row"><div><div class="rn">板子诊断日志</div><div class="rs" id="diagState">驻车/唤醒/热点/氛围灯/免重启事件，拉取后经手机网络上传</div></div>
 <button class="btn sec" id="diagPull" style="width:auto" disabled>拉取日志</button></div>
 <div id="log"></div></section>
-<nav><a href="#home" class="on"><b>主页</b></a><a href="#ambient">氛围灯</a><a href="#nag">NAG</a><a href="#wifi">热点</a><a href="#voice">语音</a><a href="#data">数据</a><a href="#sys">系统</a></nav>
+<nav><a href="#home" class="on"><b>主页</b></a><a href="#ctrl">车控</a><a href="#ambient">氛围灯</a><a href="#nag">NAG</a><a href="#wifi">热点</a><a href="#voice">语音</a><a href="#data">数据</a><a href="#sys">系统</a></nav>
 <script>
 const SVC='5432434e-0001-4000-8000-00805f9b34fb',CMD='5432434e-0003-4000-8000-00805f9b34fb',RSP='5432434e-0004-4000-8000-00805f9b34fb',OTA='5432434e-0005-4000-8000-00805f9b34fb';
 let otaManifestAll=null,otaBusyBoard='';
@@ -805,7 +828,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 document.getElementById('studioCanvas').addEventListener('dblclick',function(){window.T2CanStudio&&window.T2CanStudio.resetCamera&&window.T2CanStudio.resetCamera();});
 window.addEventListener('resize',function(){window.T2CanStudio&&window.T2CanStudio.resize&&window.T2CanStudio.resize();});})();</script><script>
 (function(){
-  var pages=['home','ambient','nag','wifi','sys'];
+  var pages=['home','ctrl','ambient','nag','wifi','voice','data','sys'];
   function show(id){
     if(pages.indexOf(id)<0) id='home';
     pages.forEach(function(x){var el=document.getElementById(x);if(el)el.classList.toggle('page-on',x===id);});
@@ -825,7 +848,7 @@ window.addEventListener('resize',function(){window.T2CanStudio&&window.T2CanStud
 
 <script>
 (function(){
-var pages={home:['carmodel','home'],ambient:['ambient'],nag:['nag'],wifi:['wifi'],voice:['voice'],data:['data'],sys:['sys','logsec']};
+var pages={home:['carmodel','home'],ctrl:['ctrl'],ambient:['ambient'],nag:['nag'],wifi:['wifi'],voice:['voice'],data:['data'],sys:['sys','logsec']};
 var topEls=[].slice.call(document.body.children).filter(function(e){return !e.matches('section,nav,script')});
 function show(id){
  if(!pages[id])id='home';
@@ -845,42 +868,19 @@ if(vs)vs.onclick=function(){var t=document.getElementById('voiceText').value.tri
 </script>
 <script>
 (function(){
-var mask=document.createElement('div');mask.id='ctrlMask';
-mask.innerHTML='<div id="ctrlSheet" role="dialog" aria-label="车辆控制">'
-+'<div class="ctrlHead"><div><div class="eyebrow">CONTROL · 示例</div><h2>车辆控制</h2></div><button id="ctrlClose" aria-label="关闭">✕</button></div>'
-+'<div class="warn" style="margin:6px 0">Fleet 未授权：以下为示例界面，点按只模拟状态，不会下发到车辆。授权后接真控制。</div>'
-+'<div class="ctrlSec">车门</div><div class="ctrlGrid">'
-+'<button class="ctrlBtn" data-k="lock">🔒 锁车<small>示例状态</small></button>'
-+'<button class="ctrlBtn" data-k="unlock">🔓 解锁<small>示例状态</small></button>'
-+'<button class="ctrlBtn" data-k="frunk">前备箱<small>开启 · 示例</small></button>'
-+'<button class="ctrlBtn" data-k="trunk">后备箱<small>开启 · 示例</small></button>'
-+'<button class="ctrlBtn" data-k="chargeport">充电口<small>开启 · 示例</small></button>'
-+'<button class="ctrlBtn" data-k="windows">车窗通风<small>示例状态</small></button></div>'
-+'<div class="ctrlSec">空调</div><div class="ctrlGrid">'
-+'<button class="ctrlBtn" data-k="ac">❄️ 空调<small>示例状态</small></button>'
-+'<button class="ctrlBtn" data-k="defrost">除霜<small>示例状态</small></button>'
-+'<button class="ctrlBtn" data-k="seatheat">座椅加热<small>示例状态</small></button></div>'
-+'<div class="tempRow"><button class="tempBtn" id="tempDown">−</button><div style="text-align:center"><b id="tempVal">22.0°</b><div class="rs">目标温度 · 示例</div></div><button class="tempBtn" id="tempUp">+</button></div>'
-+'<div class="ctrlSec">基础</div><div class="ctrlGrid">'
-+'<button class="ctrlBtn" data-k="sentry">🛡 哨兵<small>示例状态</small></button>'
-+'<button class="ctrlBtn" data-k="flash">闪灯<small>示例</small></button>'
-+'<button class="ctrlBtn" data-k="horn">鸣笛<small>示例</small></button>'
-+'<button class="ctrlBtn" data-k="charge">开始充电<small>示例状态</small></button>'
-+'<button class="ctrlBtn" data-k="camp">露营模式<small>示例状态</small></button>'
-+'<button class="ctrlBtn" data-k="dog">爱犬模式<small>示例状态</small></button></div>'
-+'<div id="ctrlState">Fleet 未授权 · 示例界面，未下发车辆</div></div>';
-document.body.appendChild(mask);
-function open(){mask.classList.add('on');}
-function close(){mask.classList.remove('on');}
+var mask=document.getElementById('ctrl');
+function open(){var a=document.querySelector('nav a[href="#ctrl"]');if(a)a.click();}
 var ob=document.getElementById('ctrlOpen');if(ob)ob.onclick=open;
-document.getElementById('ctrlClose').onclick=close;
-mask.addEventListener('click',function(e){if(e.target===mask)close();});
 /* 点车模打开：小位移短按才算点，拖动旋转不触发 */
 var stage=document.getElementById('carStage'),sx=0,sy=0,st=0;
 if(stage){
  stage.addEventListener('pointerdown',function(e){sx=e.clientX;sy=e.clientY;st=Date.now();});
+ var lastTap=0,tapTimer=null;
  stage.addEventListener('pointerup',function(e){
-  if(Math.hypot(e.clientX-sx,e.clientY-sy)<10&&Date.now()-st<400)open();
+  if(Math.hypot(e.clientX-sx,e.clientY-sy)>=10||Date.now()-st>=400)return;
+  var now=Date.now();
+  if(now-lastTap<380){lastTap=0;clearTimeout(tapTimer);if(window.T2CanStudio&&window.T2CanStudio.resetCamera)window.T2CanStudio.resetCamera();return;}
+  lastTap=now;clearTimeout(tapTimer);tapTimer=setTimeout(open,400);
  });
 }
 var names={lock:'锁车',unlock:'解锁',frunk:'前备箱',trunk:'后备箱',chargeport:'充电口',windows:'车窗通风',ac:'空调',defrost:'除霜',seatheat:'座椅加热',sentry:'哨兵',flash:'闪灯',horn:'鸣笛',charge:'开始充电',camp:'露营模式',dog:'爱犬模式'};
