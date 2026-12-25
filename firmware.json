@@ -17,11 +17,11 @@
       "released": "2026-12-25"
     },
     "p4": {
-      "version": "p4-final-fix7-20261225",
-      "file": "p4-fix7-OTA.bin",
-      "size": 1006384,
-      "sha256": "f4716ff587b7fbb93c2b70d06bce24880c7655f129c822fee6235eda9c1242cc",
-      "notes": "fix7:S3 蓝牙更新经 P4 串口转发(不用拆 S3);NAG 模式回读误报修复。含 fix6 全部。",
+      "version": "p4-final-fix8-20261225",
+      "file": "p4-fix8-OTA.bin",
+      "size": 1006624,
+      "sha256": "c56d763461809ab56fc941a42c4484f8cb7ed57bd4e20b187ad6a93ba773ef3a",
+      "notes": "fix8:蓝牙更新回执丢失修复(回执重试+页面重发确认+finish回执丢按重启处理,不再误报回执超时);页面去掉S3连接选项,S3更新只走P4转发不用连S3。含fix7全部。",
       "released": "2026-12-25"
     }
   }
