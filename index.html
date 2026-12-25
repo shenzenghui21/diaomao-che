@@ -318,7 +318,7 @@ async function p4Rpc(o,c){
    return{data};}
  if(o.op==='get'){const st=await p4GetStats(c);c.stats=st;
    const t=o.target;
-   if(t==='home')return{data:{sru:{enabled:!!st.summon_on},fast:{r79:{gearName:['P','R','N','D'][st.gear]||'—'},apActive:st.ap>0,blindLeft:!!(st.blind&&st.blind[0]),blindRight:!!(st.blind&&st.blind[1]),cantraffic:{twaiTrafficOnline:(st.rx||[]).some(x=>x>0)}}}};
+   if(t==='home')return{data:{sru:{enabled:!!st.summon_on},fast:{r79:{gearName:['P','R','N','D'][st.gear-1]||'—'},apActive:st.ap>0,blindLeft:!!(st.blind&&st.blind[0]),blindRight:!!(st.blind&&st.blind[1]),cantraffic:{rx:st.rx||[],parked:!!st.parked_quiet}}}};
    if(t==='tlssc_nr')return{data:{enabled:!!st.ar_on,banned:!!st.eap_on,restore:!!st.eap_on}};
    if(t==='summon')return{data:{enabled:!!st.summon_on,phase:st.summon_phase,gate:st.summon_gate}};
    if(t==='wifi')return{data:{apActive:!!st.ap_started,autoStart:!!st.wifi_on,ssid:st.ssid,ip:'192.168.4.1'}};
@@ -435,6 +435,7 @@ document.querySelectorAll('#nagModes button').forEach(b=>{b.classList.toggle('on
 document.querySelectorAll('#ambToggles .sw').forEach(b=>b.disabled=!C().cmd);
 document.querySelectorAll('.seg button').forEach(b=>{if(b.closest('#nagModes')||b.closest('#boardTabs'))return;b.disabled=!C().cmd;});
 document.querySelectorAll('#drive button,#navSim button,#energySim button,#modes button').forEach(b=>b.disabled=!C().cmd);
+$('refresh').disabled=!C().cmd;
 $('preview').style.background=S.ambColor||'#ff3700';if(window.paintStateColors)paintStateColors(null);
 $('preview').style.opacity=.25+.75*(S.bright??71)/100;updateCats();}
 async function refresh(k){k=k||active;const c=C(k),SS=c.S;if(c.refreshing)return c.refreshing;c.refreshing=(async()=>{try{return await refreshInner(k,c,SS);}finally{c.refreshing=null;}})();return c.refreshing;}
@@ -460,8 +461,13 @@ if(home){const g=home.fast&&home.fast.r79&&home.fast.r79.gearName;
 S.gear=g||'';S.apActive=!!(home.fast&&home.fast.apActive);
 S.turnLeft=!!(home.fast&&home.fast.turnLeft);S.turnRight=!!(home.fast&&home.fast.turnRight);
 S.blindLeft=!!(home.fast&&home.fast.blindLeft);S.blindRight=!!(home.fast&&home.fast.blindRight);
-const bus=home.fast&&home.fast.cantraffic&&home.fast.cantraffic.twaiTrafficOnline;
-if(k===active)$('gear').textContent='档位 '+(g||'—')+' · CAN '+(bus?'有流量':'无流量');}
+const ct=home.fast&&home.fast.cantraffic,rx=(ct&&ct.rx)||[];
+const prev=c._rxPrev,dt=prev?Math.max(1,(Date.now()-prev.t)/1000):0;
+const names=['BODY','CHASSIS','PARTY'];
+const busTxt=rx.length?names.map((n,i)=>{const d=prev?Math.max(0,(rx[i]||0)-(prev.rx[i]||0)):null;
+return n+' '+(d===null?'累计'+(rx[i]||0):d>0?'有流量 +'+d:'无新帧');}).join(' · '):'CAN 无数据';
+c._rxPrev={rx:rx.slice(),t:Date.now()};
+if(k===active)$('gear').textContent='档位 '+(g||'—')+(ct&&ct.parked?' · 车睡中':'')+' · '+busTxt+' · '+new Date().toLocaleTimeString('zh-CN',{hour12:false});}
 if(c.stats&&k===active&&!stalePkt){S.pend=S.pend||{};['strobe','rearfog','seat','autoshift'].forEach(kk=>{if(c.stats[kk]!==undefined)S.pend[kk]=!!c.stats[kk];});} if(seat&&k===active)$('seat').textContent='槽位 '+(seat.slots||[]).map(x=>x.valid?'有':'空').join('/');
 if(cfg&&cfg.color&&!stalePkt){S.ambColor='#'+cfg.color.map(v=>v.toString(16).padStart(2,'0')).join('');
 if(Date.now()-(window._brightAt||0)>2500){S.bright=cfg.brightness;if(k===active){$('bright').value=cfg.brightness;$('brightVal').textContent=cfg.brightness+'%';}}
@@ -647,7 +653,11 @@ paintBoard();paint();if(C().cmd)refresh().catch(()=>{});});
 setInterval(()=>{if(Date.now()-lastCmdAt<2500)return;for(const k of['p4','t2can','s3'])if(C(k).cmd&&otaBusyBoard!==k)refresh(k).catch(()=>{});},5000);
 $('auth').onclick=async()=>{const v=$('pin').value||C().pin;if(!v)return log('先输入 PIN');try{await authBoard(active,v);}catch(e){clearPin(active);log('PIN 不对，已清掉记住的 PIN，请重新输入：'+e.message);$('pin').focus();return;}$('pin').value='';log(boardLabel(active)+' PIN 认证成功，已记住');paint();if(active==='p4')p4AutoCheck(false);refresh().catch(e=>log('状态刷新失败（开关已启用）：'+e.message));};
 $('forgetPin').onclick=()=>{clearPin(active);log(boardLabel(active)+' 已忘记记住的 PIN，下次连接需重新输入');};paintPinState();
-$('refresh').onclick=()=>refresh().catch(e=>log(e.message));
+$('refresh').onclick=async()=>{const b=$('refresh');if(!C().cmd){$('gear').textContent='未连接，先连 DIAOMAO-P4';return;}
+b.disabled=true;b.textContent='刷新中…';$('gear').textContent='刷新中…';
+try{await refresh();if($('gear').textContent==='刷新中…')$('gear').textContent='已刷新 '+new Date().toLocaleTimeString('zh-CN',{hour12:false});}
+catch(e){$('gear').textContent='刷新失败：'+errMsg(e);log('刷新失败：'+errMsg(e));}
+finally{b.disabled=!C().cmd;b.textContent='刷新';}};
 $('reboot').onclick=async()=>{if(!confirm('重启 '+boardLabel(active)+'？'))return;
 try{await set('reboot',{});log('已发重启 '+boardLabel(active));}catch(e){log(e.message);alert('重启失败：'+e.message);}};
 $('setPin').onclick=async()=>{const pp=$('newPin').value.trim();
