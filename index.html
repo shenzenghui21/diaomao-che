@@ -863,8 +863,11 @@ async function s3CloudUpdate(force){const e=otaEntry('s3'),c=C('p4');
 if(!e||!e.file){await p4AutoCheck(true);return;}
 if(!c.cmd||!c.ota){alert('先连接 DIAOMAO-P4，S3 经 P4 蓝牙转发更新，不用拆');return;}
 const sf=c.stats&&c.stats.s3&&c.stats.s3.fw;
+if(otaBusyBoard)return;
+if(s3DoneVersion===e.version&&!force)return; /* 刚刷完等回读确认,别再弹窗 */
 if(!force&&p4FixNum(e.version)<=p4FixNum(sf))return;
 if(!confirm((p4FixNum(e.version)>p4FixNum(sf)?'S3 有新固件 ':'S3 重新刷入 ')+e.version+'（当前 '+(sf||'旧固件')+'）\n'+(e.notes||'')+'\n\n经 P4 蓝牙转发刷入，不用拆 S3。挂 P 挡，中途别断蓝牙。'+(sf?'':'\n注意：S3 旧固件可能不支持，需先 USB 刷一次 fix6。')+'\n现在更新？'))return;
+s3Prompted=(sf||'')+'->'+e.version; /* 手动更新也记已提示,刷完回读旧版时自动检查不再弹第二遍 */
 try{const buf=await fwDownload(e.file,e.size,(got,total)=>{const pct=total?Math.round(got/total*100):0;
 $('otaBar-s3').style.width=pct+'%';$('otaCur-s3').textContent='S3 下载固件 '+pct+'%（当前 '+(sf||'旧固件')+'）';$('otaState').textContent=$('otaCur-s3').textContent;});
 if(buf.length!==e.size)throw new Error('大小不符 '+buf.length);
@@ -883,8 +886,8 @@ if(!c.ota){$('p4OtaState').textContent='云端最新 '+e.version+'，当前固�
 const newer=p4FixNum(e.version)>p4FixNum(c.fw);
 if(!newer){$('p4OtaState').textContent='已是云端最新 '+e.version+'（当前 '+(c.fw||'—')+'）';
 const se=otaEntry('s3'),sf=c.stats&&c.stats.s3&&c.stats.s3.fw;
-if(se&&se.file&&sf&&p4FixNum(se.version)>p4FixNum(sf)){const key=sf+'->'+se.version;
-if(force||s3Prompted!==key){s3Prompted=key;await s3CloudUpdate(false);}}
+if(se&&se.file&&sf&&p4FixNum(se.version)>p4FixNum(sf)&&!otaBusyBoard&&s3DoneVersion!==se.version){const key=sf+'->'+se.version;
+if(s3Prompted!==key){s3Prompted=key;await s3CloudUpdate(false);}} /* 同版本只弹一次,检查更新也不重复弹;手动重刷走 S3 行按钮 */
 return;}
 $('p4OtaState').textContent='有新版 '+e.version+'（当前 '+(c.fw||'—')+'），点检查更新或重新连接弹窗更新';
 const key=(c.fw||'')+'->'+e.version;
