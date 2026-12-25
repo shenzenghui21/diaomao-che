@@ -131,6 +131,7 @@ textarea{width:100%;min-height:84px;border-radius:14px;border:1px solid var(--li
 <button class="sw" id="ambMaster" disabled><i></i></button></div>
 <div class="row"><div><div class="rn">氛围灯自动连接</div><div class="rs" id="ambAutoState">首次默认关，手动开后保存，重启保持；车睡自动停</div></div>
 <button class="sw" id="ambAuto" disabled><i></i></button></div>
+<div class="rs" id="ambDiag" style="margin:6px 0 2px;color:var(--gold)">实际灯效诊断：连 P4 后显示（档位/能量覆盖/RGB顺序）</div>
 <div class="rs" style="margin:6px 0 2px">五状态颜色自己选（默认/转向/盲区/刹车/AP）</div>
 <div id="stateColors"></div>
 <div class="rs" style="margin:8px 0 2px">调色盘（先选状态，再挑颜色）</div>
@@ -476,7 +477,16 @@ if(k===active)document.querySelectorAll('#drive button').forEach(b=>b.classList.
 if(k===active)for(const[kk]of ambToggles)$('at-'+kk).classList.toggle('on',!!cfg[kk]);
 if(k===active)document.querySelectorAll('#navSim button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.navSim));
 if(k===active)document.querySelectorAll('#energySim button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.energySim));
-if(k===active&&window.paintStateColors)paintStateColors(cfg);}
+if(k===active&&window.paintStateColors)paintStateColors(cfg);
+if(k===active){const ord=['RGB','GRB','BGR','RBG','GBR','BRG'][cfg.order||0]||'RGB';
+let eff='默认色 '+S.ambColor+' 应生效；若灯带仍粉色，RGB顺序试 RBG（灯带 G/B 通道反了）';
+if(S.gear==='R')eff='⚠ 倒车状态粉色 255,64,160（固件写死，覆盖默认色；不在 R 挡还粉就是档位误读）';
+else if(cfg.energySim==='accel')eff='⚠ 能量模拟「急加速」粉红 255,0,60 覆盖默认色，点「停」恢复默认色';
+else if(cfg.energySim==='regen')eff='⚠ 能量模拟「回收」绿色覆盖默认色，点「停」恢复默认色';
+else if(cfg.navSim==='nav-arrive')eff='⚠ 导航模拟「到达」绿色覆盖默认色';
+else if(cfg.mode&&cfg.mode!=='solid')eff='⚠ 模式非「常亮」，动态效果覆盖默认色';
+else if((cfg.order||0)===3)eff='⚠ RGB顺序=RBG：橙 255,55,0 发成 255,0,55 粉红，换回 RGB 试';
+$('ambDiag').textContent='实际灯效：档位 '+(S.gear||'—')+' · 能量 '+(cfg.energySim||'none')+' · 顺序 '+ord+' · '+eff;}}
 if(k===active)paint();if(k==='p4'&&typeof s3CurPaint==='function')s3CurPaint();
 log(boardLabel(k)+' 状态已刷新'+(failed.length?'（'+failed.join('/')+' 超时，其余已更新）':''));}
 /* 氛围灯详细 */
