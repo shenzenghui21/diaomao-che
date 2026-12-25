@@ -17,11 +17,11 @@
       "released": "2026-12-25"
     },
     "p4": {
-      "version": "p4-final-fix8-20261225",
-      "file": "p4-fix8-OTA.bin",
+      "version": "p4-final-fix9-20261225",
+      "file": "p4-fix9-OTA.bin",
       "size": 1006624,
-      "sha256": "c56d763461809ab56fc941a42c4484f8cb7ed57bd4e20b187ad6a93ba773ef3a",
-      "notes": "fix8:蓝牙更新回执丢失修复(回执重试+页面重发确认+finish回执丢按重启处理,不再误报回执超时);页面去掉S3连接选项,S3更新只走P4转发不用连S3。含fix7全部。",
+      "sha256": "5e73d8a42124e268dc532dcab70a903721dc3cfeeec6521c341709f75add372b",
+      "notes": "fix9:氛围灯自动连接开关来回跳修复(页面双板回填守卫+P4不再采纳S3旧auto回报覆盖)。含fix8全部。",
       "released": "2026-12-25"
     }
   }

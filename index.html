@@ -354,7 +354,7 @@ if(tl&&!stalePkt){S.eap=!!(tl.banned&&tl.restore);S.tlssc_nr=!!tl.enabled;}
 if(home&&!stalePkt)S.sru=!!(home.sru&&home.sru.enabled);
 if(nag&&!stalePkt){S.nag=!!nag.enabled;S.nagMode=nag.mode;}
 if(dms)S.dms=!!dms.enabled;
-if(amb&&!stalePkt){S.ambient=!!amb.enabled;S.ambAuto=!!amb.autoConnect;$('ambAuto').classList.toggle('on',S.ambAuto);$('ambAuto').disabled=!C().cmd||!!otaBusyBoard;$('diagPull').disabled=!C().cmd;$('ambAutoState').textContent=(S.ambAuto?'已开，车醒才连灯':'默认关，重启后也关；手动开才连灯')+(amb.carAwake===false?' · 车睡中':'');}
+if(amb&&!stalePkt){S.ambient=!!amb.enabled;S.ambAuto=!!amb.autoConnect;/* 双板同连时非 active 板(T2CAN)的 ambient 回填不许改 DOM,否则与 P4 回填交替覆盖,自动连接开关来回跳 */if(k===active){$('ambAuto').classList.toggle('on',S.ambAuto);$('ambAuto').disabled=!C().cmd||!!otaBusyBoard;$('diagPull').disabled=!C().cmd;$('ambAutoState').textContent=(S.ambAuto?'已开，车醒才连灯':'默认关，重启后也关；手动开才连灯')+(amb.carAwake===false?' · 车睡中':'');}}
 if(wifi&&!stalePkt){S.wifiAp=!!wifi.apActive;S.wifiAuto=!!wifi.autoStart;}
 if(amb&&k===active)$('ambState').textContent=!amb.enabled?'已关':amb.bleConnected?'已开 · 灯带已连接 · 联动中':amb.otaHold?'已开 · OTA救援占用，重启后恢复':(amb.graceRemainMs>0)?('已开 · 开机等待 '+Math.ceil(amb.graceRemainMs/1000)+' 秒后连灯'):amb.backendHold?('已开 · 后台占用中，点断开后约'+Math.max(1,Math.ceil((amb.backendResumeInMs||15000)/1000))+'秒恢复联动'):('已开 · 灯带连接中'+(amb.lastError?'（'+amb.lastError+'）':''));
 if(wifi&&k===active)$('wifiState').textContent=(wifi.apActive?'热点开 · '+wifi.ssid+' · '+wifi.ip:'热点关')+(wifi.tempActive?' · 临时剩余 '+wifi.tempRemainSec+' 秒':'')+('apStartCount'in wifi?' · 启动'+wifi.apStartCount+'次 · 探测'+(wifi.probeReqCount??0)+(wifi.lastApError?' · 错误 '+wifi.lastApError:''):'')+(wifi.autoStart===false?' · 开机自动开已关（重启后没热点）':'');
