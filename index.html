@@ -117,10 +117,10 @@ nav a.on{color:var(--gold)}
 <div class="row"><div><div class="rn">当前板子</div><div class="rs" id="boardInfo">未连接</div></div></div>
 <div class="row"><div><div class="rn">固件</div><div class="rs" id="fw">—</div></div></div>
 <div class="row"><div><div class="rn">座椅记忆槽（待抓帧，只读）</div><div class="rs" id="seat">—</div></div></div>
-<div class="row"><div><div class="rn">云端升级</div><div class="rs" id="otaState">点检查更新查最新固件（自有云端，非 nr）</div></div>
+<div class="row"><div><div class="rn">云端升级</div><div class="rs" id="otaState">打开页面/连上板子自动检查云端新版（自有云端，非 nr）</div></div>
 <button class="btn sec" id="otaCheck" style="width:auto">检查更新</button></div>
 <div id="otaRows"></div>
-<div class="row"><div style="flex:1"><div class="rn">P4 蓝牙更新</div><div class="rs" id="p4OtaState">连上 DIAOMAO-P4 后选 OTA bin（不是 merged）蓝牙刷入；旧固件无蓝牙更新时先用 WiFi 热点后台或 USB 装一次新版</div>
+<div class="row"><div style="flex:1"><div class="rn">P4 蓝牙更新</div><div class="rs" id="p4OtaState">连上 DIAOMAO-P4 自动检查云端新版，有新版弹窗一键更新（自动下载+蓝牙刷入，不用选文件）；也可手动选 OTA bin</div>
 <div style="height:8px;background:#2c2c31;border-radius:99px;margin-top:8px"><div id="p4OtaBar" style="height:100%;width:0;background:var(--gold);border-radius:99px;transition:width .2s"></div></div>
 <input type="file" id="p4OtaFile" accept=".bin" style="margin-top:8px;max-width:100%"></div>
 <button class="btn" id="p4OtaGo" style="width:auto" disabled>蓝牙刷入 P4</button></div>
@@ -396,7 +396,7 @@ const ib=detectBoard('',info.data.board);
 if(ib&&ib!==k)log('警告：'+boardLabel(k)+' info.board='+info.data.board+' 与所选板不一致，升级前请核对');
 paintBoard();otaSelect();log(boardLabel(k)+' info '+JSON.stringify(info.data));
 const tryPin=c.pin||(k===active?$('pin').value:'');if(tryPin){try{await authBoard(k,tryPin);log(boardLabel(k)+' PIN 认证成功（已记住）');}catch(e){clearPin(k);log(boardLabel(k)+' PIN 不对，已清掉记住的 PIN，请在系统页重新输入：'+e.message);if(k===active)$('pin').focus();}}else log(boardLabel(k)+' 未输 PIN，请在系统页输入后认证');
-await refresh(k);if(k===active)paint();
+await refresh(k);if(k===active)paint();if(k==='p4')p4AutoCheck(false);
 }catch(e){log(boardLabel(k)+' 连接失败：'+e.message);}}
 $('connect-p4').onclick=()=>connectBoard('p4');
 $('connect-t2can').onclick=()=>connectBoard('t2can');
@@ -409,7 +409,7 @@ document.querySelectorAll('#boardTabs button').forEach(b=>b.onclick=()=>{active=
 $('pin').value='';paintPinState();$('auth').disabled=$('refresh').disabled=$('reboot').disabled=$('setPin').disabled=!C().cmd;
 paintBoard();paint();if(C().cmd)refresh().catch(()=>{});});
 setInterval(()=>{for(const k of['p4','t2can','s3'])if(C(k).cmd&&otaBusyBoard!==k)refresh(k).catch(()=>{});},5000);
-$('auth').onclick=async()=>{const v=$('pin').value||C().pin;if(!v)return log('先输入 PIN');try{await authBoard(active,v);}catch(e){clearPin(active);log('PIN 不对，已清掉记住的 PIN，请重新输入：'+e.message);$('pin').focus();return;}$('pin').value='';log(boardLabel(active)+' PIN 认证成功，已记住');paint();refresh().catch(e=>log('状态刷新失败（开关已启用）：'+e.message));};
+$('auth').onclick=async()=>{const v=$('pin').value||C().pin;if(!v)return log('先输入 PIN');try{await authBoard(active,v);}catch(e){clearPin(active);log('PIN 不对，已清掉记住的 PIN，请重新输入：'+e.message);$('pin').focus();return;}$('pin').value='';log(boardLabel(active)+' PIN 认证成功，已记住');paint();if(active==='p4')p4AutoCheck(false);refresh().catch(e=>log('状态刷新失败（开关已启用）：'+e.message));};
 $('forgetPin').onclick=()=>{clearPin(active);log(boardLabel(active)+' 已忘记记住的 PIN，下次连接需重新输入');};paintPinState();
 $('refresh').onclick=()=>refresh().catch(e=>log(e.message));
 $('reboot').onclick=async()=>{if(!confirm('重启 '+boardLabel(active)+'？'))return;
@@ -438,17 +438,16 @@ function p4OtaCmd(c,text,timeoutMs){return new Promise((res,rej)=>{
 const t=setTimeout(()=>{if(c.otaWait){c.otaWait=null;rej(new Error('P4 OTA 回执超时'));}},timeoutMs||20000);
 c.otaWait=m=>{clearTimeout(t);res(m);};
 p4Send(c,text).catch(e=>{clearTimeout(t);c.otaWait=null;rej(e);});});}
-$('p4OtaGo').onclick=async()=>{const c=C('p4'),f=$('p4OtaFile').files[0];
-if(!f||!c.cmd||!c.ota||otaBusyBoard)return;
-const pin=c.pin||$('pin').value;if(!pin){alert('先在系统页填 PIN 认证');return;}
-if(!confirm('挂 P 挡再刷。蓝牙刷入 '+f.name+' 到 DIAOMAO-P4？中途别断蓝牙、别切后台，约几分钟。'))return;
+async function p4FlashBuf(buf,name,skipConfirm){const c=C('p4');
+if(!c.cmd||!c.ota||otaBusyBoard)return false;
+const pin=c.pin||$('pin').value;if(!pin){alert('先在系统页填 PIN 认证');return false;}
+if(!skipConfirm&&!confirm('挂 P 挡再刷。蓝牙刷入 '+name+' 到 DIAOMAO-P4？中途别断蓝牙、别切后台，约几分钟。'))return false;
 otaBusyBoard='p4';p4OtaPaint();paint();const bar=$('p4OtaBar');
 try{
-const buf=new Uint8Array(await f.arrayBuffer());
 if(buf.length<1024||buf[0]!==0xE9)throw new Error('这不是 OTA bin（merged 不能蓝牙刷），选 p4-*-ota.bin');
 const dig=await crypto.subtle.digest('SHA-256',buf);
 const sha=[...new Uint8Array(dig)].map(b=>b.toString(16).padStart(2,'0')).join('');
-$('p4OtaState').textContent='开始蓝牙传输 '+f.name+'（'+(buf.length/1048576).toFixed(2)+' MB）…';
+$('p4OtaState').textContent='开始蓝牙传输 '+name+'（'+(buf.length/1048576).toFixed(2)+' MB）…';
 let r=await p4OtaCmd(c,'ota_begin size='+buf.length+' sha256='+sha+' pin='+pin);
 if(r.ota!=='begin')throw new Error('ota_begin 被拒：'+(r.error||r.ota)+'（PIN 不对？）');
 const WIN=r.windowBytes||8192,PAY=200;let offset=0,win=0,retries=0;
@@ -475,7 +474,9 @@ $('p4OtaState').textContent='刷完，P4 重启中。等 30 秒重新连接确�
 log('P4 蓝牙 OTA 完成，板子重启');
 }catch(e){$('p4OtaState').textContent='蓝牙更新失败：'+e.message;log('P4 蓝牙 OTA 失败：'+e.message);
 try{await p4Send(c,'ota_abort pin='+pin);}catch(_){}}
-otaBusyBoard='';p4OtaPaint();paint();};
+otaBusyBoard='';p4OtaPaint();paint();return true;}
+$('p4OtaGo').onclick=async()=>{const f=$('p4OtaFile').files[0];if(!f)return;
+await p4FlashBuf(new Uint8Array(await f.arrayBuffer()),f.name);};
 
 
 /* 2026-12-21 云端双源下载：Cloudflare 主源 + GitHub 兜底。
@@ -533,10 +534,37 @@ $('otaState').textContent=otaManifestAll?'双板清单已加载，连接哪块�
 function otaPaint(k){const b=$('otaGo-'+k),c=C(k);if(!b)return;
 b.disabled=!(c.manifest&&c.manifest.board===k&&c.cmd&&c.ota&&!otaBusyBoard);
 b.textContent=c.manifest?(verNum(c.manifest.version)>verNum(c.fw)?'升级 '+boardLabel(k)+' 到 '+c.manifest.version:'重新刷入 '+c.manifest.version):'蓝牙刷入';}
-$('otaCheck').onclick=async()=>{try{$('otaState').textContent='检查中…';
+$('otaCheck').onclick=()=>p4AutoCheck(true);
+/* P4 自动推送：页面打开先拉清单，连上 P4 后比版本，有新版弹窗一键更新 */
+const p4FixNum=v=>{const m=String(v||'').match(/fix(\d+)/);return m?+m[1]:-1;};
+let p4Prompted='';
+async function p4CloudUpdate(e){const c=C('p4'),bar=$('p4OtaBar');
+try{$('p4OtaState').textContent='下载云端固件 '+e.version+'…';
+const buf=await fwDownload(e.file,e.size,(got,total)=>{const pct=total?Math.round(got/total*100):0;
+bar.style.width=pct+'%';$('p4OtaState').textContent='下载云端固件 '+pct+'%';});
+if(buf.length!==e.size)throw new Error('大小不符 '+buf.length);
+const dig=await crypto.subtle.digest('SHA-256',buf);
+const sha=[...new Uint8Array(dig)].map(b=>b.toString(16).padStart(2,'0')).join('');
+if(sha!==e.sha256.toLowerCase())throw new Error('SHA256 不符，已中止');
+log('P4 云端固件下载校验通过 '+e.version);
+await p4FlashBuf(buf,e.file,true);
+}catch(err){$('p4OtaState').textContent='自动更新失败：'+err.message;log('P4 自动更新失败：'+err.message);alert('P4 自动更新失败：'+err.message);}}
+async function p4AutoCheck(force){try{
 otaManifestAll=await fwFetchJson('firmware.json');otaSelect();
-log('云端清单 T2CAN='+(otaEntry('t2can')?.version||'无')+' S3='+(otaEntry('s3')?.version||'无'));
-}catch(e){$('otaState').textContent='检查失败：'+e.message;log('检查更新失败：'+e.message);}};
+const e=otaEntry('p4'),c=C('p4');
+log('云端清单 P4='+(e?.version||'无')+' T2CAN='+(otaEntry('t2can')?.version||'无')+' S3='+(otaEntry('s3')?.version||'无'));
+if(!e||!e.file)return;
+if(!c.cmd){$('p4OtaState').textContent='云端最新 '+e.version+'，连上 DIAOMAO-P4 后自动比版本，有新版弹窗一键更新';return;}
+if(!c.ota){$('p4OtaState').textContent='云端最新 '+e.version+'，当前固件不支持蓝牙更新，先 USB/WiFi 装一次新版';return;}
+const newer=p4FixNum(e.version)>p4FixNum(c.fw);
+if(!newer){$('p4OtaState').textContent='已是云端最新 '+e.version+'（当前 '+(c.fw||'—')+'）';return;}
+$('p4OtaState').textContent='有新版 '+e.version+'（当前 '+(c.fw||'—')+'），点检查更新或重新连接弹窗更新';
+const key=(c.fw||'')+'->'+e.version;
+if(!force&&p4Prompted===key)return;p4Prompted=key;
+if(confirm('P4 有新固件 '+e.version+'（当前 '+(c.fw||'—')+'）\n'+(e.notes||'')+'\n\n挂 P 挡再刷。现在一键更新？自动下载并蓝牙刷入，中途别断蓝牙、别切后台。'))
+await p4CloudUpdate(e);
+}catch(err){$('otaState').textContent='检查失败：'+err.message;log('检查更新失败：'+err.message);}}
+setTimeout(()=>p4AutoCheck(false),800);
 async function otaGo(k){const c=C(k),man=c.manifest;if(!man||otaBusyBoard)return;
 if(man.board!==k){log('OTA 中止：板子不匹配');return;}
 if(!confirm('挂 P 挡再刷。给 '+boardLabel(k)+'（'+c.name+'）刷入 '+man.version+'？另一块板保持连接但暂停刷新，中途别断蓝牙、别切后台。'))return;

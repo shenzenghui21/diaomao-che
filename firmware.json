@@ -15,6 +15,14 @@
       "sha256": null,
       "notes": "新板固件未发布，发布后只推 DIAOMAO-S3",
       "released": null
+    },
+    "p4": {
+      "version": "p4-final-fix5-20261225",
+      "file": "p4-fix5-OTA.bin",
+      "size": 1003296,
+      "sha256": "506fc78f1ca37127f1995cb0eb8a2fb5940ab1d1af2b3218f6c44586d31fd384",
+      "notes": "氛围灯整页接通、总开关与自动连接独立、全按键审计、NOA/免打扰、蓝牙更新。S3 需 fix5 merged。",
+      "released": "2026-12-25"
     }
   }
 }
