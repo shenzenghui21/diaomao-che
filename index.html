@@ -149,7 +149,7 @@ function loadPin(k){return pinStore()[k]||''}
 function savePin(k,v){try{const o=pinStore();if(v)o[k]=v;else delete o[k];localStorage.setItem(PIN_STORE,JSON.stringify(o));}catch(_){} paintPinState();}
 function clearPin(k){savePin(k,'');C(k).pin='';if(k===active)$('pin').value='';}
 function paintPinState(){const el=$('pinState');if(el)el.textContent=loadPin(active)?'已记住，下次连接自动认证（只存本机）':'未记住';}
-for(const k of['t2can','s3'])CONN[k].pin=loadPin(k);
+for(const k of['p4','t2can','s3'])CONN[k].pin=loadPin(k);
 async function authBoard(k,pin){await rpc({op:'auth',pin},k);C(k).pin=pin;C(k).authed=true;savePin(k,pin);if(k===active){paint();paintBoard();}}
 function detectBoard(name,infoBoard){
 const n=String(name||'').toUpperCase();
@@ -174,22 +174,30 @@ async function p4Rpc(o,c){
  if(o.op==='get'){const st=await p4GetStats(c);c.stats=st;
    const t=o.target;
    if(t==='home')return{data:{sru:{enabled:!!st.summon_on},fast:{r79:{gearName:['P','R','N','D'][st.gear]||'—'},apActive:st.ap>0,blindLeft:!!(st.blind&&st.blind[0]),blindRight:!!(st.blind&&st.blind[1]),cantraffic:{twaiTrafficOnline:(st.rx||[]).some(x=>x>0)}}}};
-   if(t==='tlssc_nr')return{data:{enabled:!!st.ar_on,banned:!!st.ar_on,restore:!!st.ar_on}};
+   if(t==='tlssc_nr')return{data:{enabled:!!st.ar_on,banned:!!st.eap_on,restore:!!st.eap_on}};
    if(t==='summon')return{data:{enabled:!!st.summon_on,phase:st.summon_phase,gate:st.summon_gate}};
    if(t==='wifi')return{data:{apActive:!!st.ap_started,autoStart:!!st.wifi_on,ssid:st.ssid,ip:'192.168.4.1'}};
-   if(t==='ambient')return{data:{enabled:!!st.auto_amb,autoConnect:!!st.auto_amb,bleConnected:false,carAwake:!st.parked_quiet}};
+   if(t==='ambient')return{data:{enabled:!!st.auto_amb,autoConnect:!!st.auto_amb,bleConnected:!!(st.s3&&st.s3.ble),backendHold:!!st.amb_hold,backendResumeInMs:15000,carAwake:!st.parked_quiet}};
    if(t==='ambient_cfg')return{data:{}};
-   if(t==='nag')return{data:{enabled:false,mode:0}};
+   if(t==='nag')return{data:{enabled:!!st.nag_on,mode:st.nag_mode??7}};
    if(t==='dms')return{data:{enabled:false}};
    if(t==='seat')return{data:{slots:[]}};
    return{data:st};}
  if(o.op==='set'){
-   const map={sru:'summon',summon:'summon',tlssc_nr:'ar',wifi_ap:'wifi',wifi_auto:'wifi',ambient_auto:'auto',ambient:'auto',strobe:'strobe',rearfog:'rearfog',seat:'seat',autoshift:'autoshift'};
+   const map={sru:'summon',summon:'summon',tlssc_nr:'ar',eap:'eap',nag:'nag',wifi_ap:'wifi',wifi_auto:'wifi',ambient_auto:'auto',ambient:'auto',strobe:'strobe',rearfog:'rearfog',seat:'seat',autoshift:'autoshift'};
    const key=map[o.target];
    if(!key)throw new Error('P4 蓝牙后台暂不支持此项（'+o.target+'），T2 功能不受影响');
    const pin=c.pin||$('pin').value;if(!pin)throw new Error('先填 PIN（默认 123456）');
-   await p4Send(c,'set '+key+'='+(o.enabled?1:0)+' pin='+pin);
-   const st=await p4GetStats(c);c.stats=st;return{data:st};}
+   if(o.mode!==undefined&&o.enabled===undefined){
+     await p4Send(c,'set nagmode='+o.mode+' pin='+pin);
+   }else{
+     await p4Send(c,'set '+key+'='+(o.enabled?1:0)+' pin='+pin);
+   }
+   const st=await p4GetStats(c);c.stats=st;
+   const verify={eap:st.eap_on,nag:st.nag_on,ar:st.ar_on,summon:st.summon_on,auto:st.auto_amb,wifi:st.wifi_on}[key];
+   if(o.mode!==undefined&&o.enabled===undefined){if(st.nag_mode!==o.mode)throw new Error('模式未生效，板子回读 nag_mode='+st.nag_mode);}
+   else if(verify!==undefined&&!!verify!==!!o.enabled)throw new Error('开关未生效，板子回读 '+key+'='+verify+'（PIN 不对？）');
+   return{data:st};}
  throw new Error('P4 不支持 op '+o.op);}
 function rpc(o,k,timeoutMs){const c=C(k);if(c.proto==='text'){if(!c.cmd)return Promise.reject(new Error(boardLabel(c.key)+' 未连接'));return p4Rpc(o,c);}return new Promise((res,rej)=>{if(!c.cmd)return rej(new Error(boardLabel(c.key)+' 未连接'));
 const id=c.seq++;o.id=id;c.pending.set(id,{res,rej});
@@ -205,7 +213,7 @@ d.innerHTML=`<div><div class="rn">${label}</div><div class="rs">${sub}</div></di
 const b=document.createElement('button');b.className='sw';b.id='sw-'+k;b.disabled=true;
 if(k!=='dms')b.onclick=()=>toggle(k);d.appendChild(b);$('switches').appendChild(d);}
 async function toggle(k){try{await set(k,{enabled:!S[k]});log(k+' -> '+(!S[k]));await refresh();}
-catch(e){log('失败 '+k+'：'+e.message);if(/暂不支持/.test(e.message))alert(e.message);}}
+catch(e){log('失败 '+k+'：'+e.message);alert('开关失败：'+e.message);}}
 
 function updateCats(){
   const w=$('catwrap');if(!w)return;
@@ -275,7 +283,7 @@ $('ambMaster').onclick=async()=>{const b=$('ambMaster');if(b.disabled||ambPendin
 if(otaBusyBoard){log('OTA 进行中，氛围灯开关已禁用');return;}
 ambPending=true;paint(); /* unlim35: pending 期间 paint/refresh 不能重新启用 */
 try{const cur=await get('ambient');S.ambient=!!cur.enabled;
-await set('ambient',{enabled:!cur.enabled});log('氛围灯 -> '+(!cur.enabled?'开':'关'));await refresh();}
+await set('ambient',{enabled:!cur.enabled});log('氛围灯 -> '+(!cur.enabled?'开':'关')+'（已保存，后台连着时灯带不连防抢蓝牙，断开后台约15秒后生效）');await refresh();}
 catch(e){log('失败：'+e.message+'（先 PIN 认证）');}
 finally{ambPending=false;paint();}};
 const colors=['#ff3700','#ff0000','#ff40a0','#00c853','#2979ff','#aa00ff','#00e5ff','#ffffff'];
